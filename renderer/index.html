@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: file: blob:; media-src 'self' file: blob:; connect-src 'self' file: blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Mini-Marek</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="say" class="hidden"></div>
+
+  <div id="chat" class="hidden" role="dialog" aria-label="Rozmowa z Mini-Markiem">
+    <div class="chat-head">
+      <span>Mini-Marek</span>
+      <button id="chatClose" type="button" title="Zamknij (Esc)">×</button>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatInput" type="text" placeholder="Napisz coś…" maxlength="600">
+      <button type="submit" title="Wyślij">➤</button>
+    </form>
+  </div>
+
+  <!-- Pasek widoczny tylko w podglądzie w przeglądarce (bez Electrona) -->
+  <div id="previewBar" class="hidden">
+    <b>Podgląd</b>
+    <button data-cmd="dance-toggle">Tańcz</button>
+    <button data-cmd="music-toggle">Muzyka z folderu</button>
+    <button data-cmd="flip">Fikołek</button>
+    <button data-cmd="chat">Pogadaj</button>
+    <span id="previewInfo"></span>
+  </div>
+
+  <script type="module" src="pet3d.js"></script>
+</body>
+</html>

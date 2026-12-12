@@ -1,0 +1,166 @@
+# Mini-Marek: awatar na pulpit
+
+Postać 3D (model GLB/FBX ze szkieletem i animacjami) chodzi po dolnej krawędzi ekranu i buja się na boki. Opiera się o krawędź monitora i robi salta.
+Gdy w komputerze gra muzyka, tańczy w jej rytm. Po kliknięciu otwiera się dymek czatu, w którym odpowiada model AI jako „Mini-Marek”.
+
+Domyślny model to `model/marek.glb`: figurka art toy z twarzą, brodą i tatuażem z grafiki z Gemini,
+w koszuli bez rękawów z szelkami, pasie z ćwiekami, przetartych jeansach i glanach, ze słuchawkami na szyi.
+Ma szkielet i 9 animacji: chód, bezczynność, taniec (120 BPM), salto, machanie, mówienie, spadanie,
+opieranie się (ręce skrzyżowane) i zakładanie słuchawek, które odpala się przed tańcem.
+Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobniku: „Wybierz model 3D…”.
+
+## Jak powstał model Marka
+
+Generator w `narzedzia/marek3d/`:
+1. `python3 narzedzia/marek3d/tekstury.py` – z `figura_poprawiona.jpg` robi teksturę głowy (`glowa.jpg`), tusz tatuażu
+   (`tatuaz.png`) i profil kształtu głowy (`profil.json`). Kształt głowy odtwarza sylwetkę z grafiki, przód tekstury
+   to rzut grafiki, boki i tył są dociągnięte z krawędzi.
+2. `node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) buduje w three.js bryły, węzły szkieletu
+   i animacje (`model.js`), zapisuje `model/marek.glb`.
+Proporcje, kolory i ruchy zmienia się w `model.js`.
+
+## Inny model 3D (np. z Tripo3D)
+
+1. Wygeneruj w Gemini figurę w pozie T (cała postać, przód, jednolite tło).
+2. Tripo3D (tripo3d.ai): Image to 3D → Rig → Animate. Dodaj animacje: walk, idle, dance, backflip, wave, talking.
+   Pobierz GLB. Tripo potrafi dać jeden plik z kilkoma animacjami.
+   Zamiennik: Meshy (Image to 3D + Animate) albo model z Tripo/Meshy wgrany do Mixamo (FBX, „With Skin” dla postaci,
+   „Without Skin” dla pozostałych animacji, „In Place” zaznaczone).
+3. W menu w zasobniku „Wybierz model 3D…” i zaznacz wszystkie pliki naraz (postać i animacje).
+   Aplikacja przeładuje się sama. Poprzedni model trafia do `model-poprzedni`.
+
+Animacje są dobierane po nazwie klipu albo pliku: walk/chod, idle/stand, dance, flip/jump/salto, wave, talk/yes, fall, lean, headphone/sluchawki.
+Gdy nazwy są inne, przypisz je w `config.json` → `model3d.animacje`, np. `"taniec": "Hip Hop Dancing.fbx"`.
+Brakujące ruchy (bujanie, salto, podskoki do rytmu) program robi sam.
+
+## Instalacja z pliku exe (Windows)
+
+1. Uruchom `Mini-Marek-Setup-0.5.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
+   „Więcej informacji” → „Uruchom mimo to”.
+2. Instalacja idzie na konto użytkownika, bez uprawnień administratora; tworzy skrót na pulpicie i w menu Start.
+3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Marek` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).
+   Po zmianie `config.json` wybierz „Uruchom ponownie (wczytaj ustawienia)”.
+4. W menu w zasobniku jest też „Uruchamiaj razem z Windows”.
+
+5. Odinstalowanie: Ustawienia → Aplikacje → Mini-Marek. Folder `%APPDATA%\Mini-Marek` zostaje (usuń ręcznie, jeśli chcesz).
+
+Budowanie instalatora (Linux, bez Wine): `build/zbuduj-instalator.sh`, wynik w `dist/`.
+electron-builder pakuje aplikację, a instalator składa `makensis` ze skryptu `build/instalator.nsi`.
+Ikonę i opis pliku .exe ustawia `build/ikona-exe.js` (biblioteka resedit).
+
+## Instalacja na Macu
+
+Dwie paczki w `pobierz/`: `Mini-Marek-0.5.0-mac-arm64.tar.xz` (Apple Silicon: M1, M2, M3, M4) i
+`Mini-Marek-0.5.0-mac-x64.tar.xz` (starsze Maki z procesorem Intel; który masz: menu  → Ten Mac → Układ/Procesor).
+Aplikacja nie jest podpisana kontem Apple Developer (tylko podpis ad hoc), więc najprościej zainstalować ją w Terminalu:
+
+```bash
+tar -xJf ~/Downloads/Mini-Marek-0.5.0-mac-arm64.tar.xz -C /Applications
+xattr -dr com.apple.quarantine /Applications/Mini-Marek.app
+open /Applications/Mini-Marek.app
+```
+
+Mini-Marek nie ma ikony w Docku – jego ikonka jest na pasku menu u góry ekranu (i pod prawym przyciskiem na postaci).
+Taniec do dźwięku z komputera wymaga zgody na nagrywanie ekranu i dźwięku (Ustawienia systemowe → Prywatność).
+Zamykanie: menu → „Zamknij Mini-Marka” albo ⌘⌥Q. Ustawienia: `~/Library/Application Support/Mini-Marek`.
+
+Budowanie (Linux): `build/zbuduj-mac.sh` – electron-builder pakuje .app, `rcodesign` podpisuje ad hoc, wynik to tar.xz
+(zip byłby większy niż limit 100 MB na plik w GitHubie). Nietestowane na prawdziwym Macu.
+
+## Playlista
+
+Każdy może podpiąć swoją playlistę: skopiuj link (SoundCloud, YouTube, Mixcloud…) i wybierz w menu
+„Wklej link do playlisty (ze schowka)” albo po prostu wklej link w czacie. Link zapisuje się w `config.json`
+(`playlista.url`). „Graj moją playlistę” / „Zatrzymaj playlistę” w menu; „Pokaż odtwarzacz” otwiera okno odtwarzacza
+(następny utwór, głośność). Gdy playlista gra, Mini-Marek tańczy (rytm z metronomu `bpm`, a na Windowsie z nasłuchu dźwięku).
+Domyślnie wpisana jest playlista Marka „tech” z SoundCloud.
+
+## Uruchomienie z kodu (Windows)
+
+1. Zainstaluj Node.js LTS (nodejs.org).
+2. W PowerShellu, w katalogu repozytorium:
+
+```bash
+cd projekty/awatar-pulpit
+```
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+Ikona Mini-Marka pojawia się w zasobniku obok zegara. Menu pod prawym przyciskiem: pogadaj, fikołek, taniec z metronomem, muzyka z folderu, taniec do dźwięku z komputera, schowaj, zamknij.
+
+## Obsługa
+
+| Akcja | Efekt |
+|---|---|
+| kliknięcie w postać | otwiera albo zamyka czat (Esc też zamyka) |
+| przeciągnięcie | przenosisz postać, po puszczeniu spada na pasek zadań |
+| dwuklik | salto |
+| prawy przycisk na postaci | menu (to samo co w zasobniku): wybór rozmówcy czatu, **Zamknij Mini-Marka** |
+| Ctrl+Alt+Q | zamyka aplikację (gdy ikona w zasobniku jest schowana pod „^”) |
+| muzyka w komputerze (Windows) | po ok. sekundzie zaczyna tańczyć w rytm, po ciszy wraca do chodzenia |
+
+Okno jest przezroczyste i przepuszcza kliknięcia wszędzie poza postacią i dymkiem, więc nie blokuje pulpitu.
+
+## Konfiguracja – `config.json`
+
+- `rozmiar` – wysokość postaci w px (domyślnie 220), `predkosc` – px/s, `bpm` – tempo metronomu.
+- `muzyka.plik` – ścieżka do pliku; puste = pierwszy plik z folderu `muzyka/`. `muzyka.startOd` – sekunda startu (28).
+  W folderze jest `demo-150bpm.ogg`, wygenerowana pętla testowa. Własne pliki z tego folderu nie trafiają do gita.
+- `nasluchSystemu` – taniec do dźwięku z komputera (Windows). YouTube od 0:28: dopisz `&t=28s` do linku.
+- `czat.dostawca` – `hermes` (domyślnie), `ollama` albo `gemini`. Wszystkie używają API zgodnego z OpenAI.
+  Przełączysz też w menu: prawy przycisk na postaci → „Z kim rozmawia czat” (wybór zapisuje się w config.json).
+  - `hermes`: Hermes Agent na VM 102 ai-pulpit, adres `http://ai-pulpit:8642/v1` (przez Tailscale), model `hermes-agent`.
+    Czat rozmawia z agentem, więc Hermes ma swoje narzędzia, pamięć i umiejętności. Odpowiedź może trwać kilka minut
+    (`limitCzasuSek: 600`). Po stronie Hermesa trzeba włączyć serwer API – w `~/.hermes/.env`:
+    `API_SERVER_KEY=<losowy, min. 16 znaków>` (sam klucz włącza serwer) i `API_SERVER_HOST=0.0.0.0`, potem restart bramki
+    (`hermes gateway restart`). Ten sam klucz wpisz w `apiKey` w `%APPDATA%\Mini-Marek\config.json`
+    albo w zmiennej `HERMES_API_KEY`. Port 8642 tylko w tailnecie, nigdy do internetu.
+  - `ollama`: `http://ollama-104:11434/v1`, model `gpt-oss:20b` (LXC 104 przez Tailscale). Komputer musi być w tailnecie.
+    Przy ok. 7 tok/s odpowiedź trwa kilkanaście–kilkadziesiąt sekund.
+  - `gemini`: szybkie odpowiedzi; klucz z Google AI Studio w zmiennej środowiskowej `GEMINI_API_KEY`
+    (`setx GEMINI_API_KEY "klucz"`, potem nowe okno terminala). Klucza nie wpisuj do plików w repo.
+- `model3d`: `plik` – który plik z folderu `model` jest postacią (puste = ten z największą siatką), `obrotY` – korekta
+  obrotu w stopniach, gdy model stoi tyłem lub bokiem, `bpmTanca` – tempo, w którym nagrano animację tańca (do dopasowania
+  do muzyki), `predkoscChodu` – prędkość, do której pasuje animacja chodu, `ekspozycja` – jasność,
+  `saltoProceduralne` – `false`, gdy model ma własną animację salta.
+- `persona.md` – kim jest Mini-Marek i czego nie mówi (bez danych prywatnych, bez obietnic w imieniu Marka).
+
+## Jak to jest zrobione
+
+- `main.js` – Electron: przezroczyste okno na obszar roboczy ekranu, zawsze na wierzchu; przełączanie przepuszczania kliknięć
+  na podstawie pozycji kursora; zapytania do modelu (strumieniowo, z procesu głównego – klucz nie trafia do strony);
+  przechwytywanie dźwięku systemowego (loopback).
+- `renderer/pet3d.js` – three.js (0.187, w `renderer/vendor/three`): kamera ortogonalna lekko z góry, światło kluczowe,
+  kontrowe i wypełniające, cień pod stopami. Płótno WebGL wędruje razem z postacią. Animacje szkieletowe z płynnymi przejściami;
+  ruch bioder w poziomie jest wycinany, bo przesuwa program. Maszyna stanów: chód, bujanie, opieranie o krawędź, salto,
+  taniec, czat (machanie na powitanie), przeciąganie, spadanie.
+  Rytm: filtr dolnoprzepustowy 150 Hz, obwiednia RMS, uderzenie = skok o 30% ponad średnią z ~0,75 s.
+  Na pętli demo wykrywa 150 BPM co do setnej sekundy.
+- Postać obraca się w stronę ruchu (model 3D), więc tatuaż zostaje na lewym ramieniu.
+- `assets/` – ikony aplikacji; warstwy PNG to pozostałość wersji 2D. `narzedzia/` – skrypty Pythona (numpy, opencv, scipy) z wersji 2D:
+  - `usun_lwa.py` – usuwa tatuaż z lwem z prawego ramienia (sylwetka ramienia + interpolacja Laplace'a skóry),
+  - `tatuaz.py` – nakłada tusz tatuażu na lewy bark,
+  - `sprite.py` – wycina postać z tła i dzieli na warstwy,
+  - `demo_techno.py` – generuje pętlę testową.
+
+## Tatuaż
+
+Prawdziwy tatuaż: niedźwiedź i wiking w hełmie, czarno-szary, na lewym barku.
+Obecny tatuaż na figurce to wersja tymczasowa, wycięta z klatki filmu Gemini (`narzedzia/zrodla/klatka_filmu_9.9s.jpg`), więc jest mało czytelny.
+W modelu 3D tatuaż to naklejka (decal) na lewym barku z `narzedzia/marek3d/tatuaz.png`. Na razie to tusz z grafiki
+z Gemini. Po wgraniu zbliżenia prawdziwego tatuażu wystarczy podmienić wycinek w `tekstury.py` i przebudować model.
+
+## Ograniczenia
+
+- Model jest złożony z brył (jak figurka z ruchomymi stawami), a nie z jednej siatki ze skórą,
+  więc w łokciach i barkach widać łączenia.
+- Na komputerze bez sterownika GPU WebGL działa programowo (wolniej).
+- Przetestowane: podgląd w Chromium i Electron 45 na wirtualnym ekranie Linuksa (okno, czat ze strumieniowaniem, taniec, przeciąganie).
+  Na Windowsie trzeba jeszcze sprawdzić przezroczystość, przepuszczanie kliknięć i nasłuch dźwięku.
+- Linux: dźwięku z systemu nie da się przechwycić; zostaje metronom i muzyka z folderu.

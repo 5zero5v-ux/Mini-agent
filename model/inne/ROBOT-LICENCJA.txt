@@ -1,0 +1,2 @@
+Model RobotExpressive: Tomás Laulhé (Quaternius), modyfikacje Don McCurdy. Licencja CC0 1.0.
+Źródło: three.js examples/models/gltf/RobotExpressive. Model testowy – podmień na własny.

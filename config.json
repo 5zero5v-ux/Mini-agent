@@ -1,0 +1,67 @@
+{
+  "rozmiar": 220,
+  "predkosc": 60,
+  "bpm": 150,
+  "odstepOdDolu": 0,
+  "nasluchSystemu": true,
+  "model3d": {
+    "plik": "",
+    "obrotY": 0,
+    "bpmTanca": 120,
+    "predkoscChodu": 60,
+    "ekspozycja": 1.0,
+    "saltoProceduralne": true,
+    "animacje": {}
+  },
+  "muzyka": {
+    "plik": "",
+    "startOd": 28,
+    "glosnosc": 0.6
+  },
+  "powitanie": "Siema! Tu mini-Marek. O czym gadamy?",
+  "teksty": [
+    "Unc, unc, unc…",
+    "Ktoś puści hard techno?",
+    "Kliknij, pogadamy.",
+    "Wdrażamy coś dzisiaj?",
+    "Słuchawki na szyi, gotowy na rave.",
+    "Dwuklik i robię fikołka."
+  ],
+  "czat": {
+    "dostawca": "hermes",
+    "historia": 12,
+    "maxTokens": 800,
+    "temperatura": 0.8,
+    "limitCzasuSek": 180,
+    "dostawcy": {
+      "hermes": {
+        "nazwa": "Hermes (ai-pulpit)",
+        "baseUrl": "http://ai-pulpit:8642/v1",
+        "model": "hermes-agent",
+        "apiKey": "",
+        "apiKeyEnv": "HERMES_API_KEY",
+        "limitCzasuSek": 600,
+        "extra": {}
+      },
+      "ollama": {
+        "nazwa": "Ollama (gpt-oss:20b)",
+        "baseUrl": "http://ollama-104:11434/v1",
+        "model": "gpt-oss:20b",
+        "apiKeyEnv": "",
+        "extra": {
+          "reasoning_effort": "low"
+        }
+      },
+      "gemini": {
+        "nazwa": "Gemini",
+        "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model": "gemini-2.5-flash",
+        "apiKeyEnv": "GEMINI_API_KEY",
+        "extra": {}
+      }
+    }
+  },
+  "playlista": {
+    "url": "https://on.soundcloud.com/rJbz2Ld6L9EuTYeg7X"
+  }
+}

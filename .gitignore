@@ -1,0 +1,4 @@
+node_modules/
+muzyka/*
+!muzyka/demo-150bpm.ogg
+dist/
