@@ -47,7 +47,7 @@ L = sparse.diags(1 / np.maximum(deg, 1)) @ A  # średnia sąsiadów
 
 
 # --- 1. twarz
-KROKI = os.environ.get('KROKI', '123')
+KROKI = os.environ.get('KROKI', '123456')
 # Główna różnica jest pionowa (oczy, nos i usta siatki ok. 40 j. niżej niż na zdjęciach, broda krótsza), więc głowa jest
 # przeciągana w pionie funkcją wysokości (te same punkty z przodu i z boku dają zgodne przesunięcia). Resztę (uszy, nos
 # w głąb) dopasowuje dopasuj.py, przesuwając zdjęcia.
@@ -114,8 +114,18 @@ if phones.any() and '2' in KROKI:
     k_ = np.flatnonzero(~phones)
     Auu = Bi[u][:, u].tocsc()
     Aub = Bi[u][:, k_]
+    P0 = PW.copy()
     for c in range(3):
         PW[u, c] = spsolve(Auu, -Aub @ PW[k_, c])
+    # osobne kawałki słuchawek (bez połączenia z ciałem) nie mają brzegu i lądowały w (0,0,0) – przy animacji
+    # robiły długie trójkąty do podłogi. Zwijamy je do jednego punktu w środku szyi (trójkąty o zerowym polu).
+    luz = u[np.abs(Auu @ PW[u, 1] + Aub @ PW[k_, 1]) > 1e-6]
+    zero = u[np.linalg.norm(PW[u], axis=1) < 1e-3]
+    luz = np.union1d(luz, zero)
+    if len(luz):
+        szyja = k_[np.abs(PW[k_, 1] - 1430) < 10]
+        PW[luz] = PW[szyja].mean(0)  # środek szyi: w środku bryły, niewidoczne
+        print(f'słuchawki: luźnych wierzchołków {len(luz)} zwiniętych do środka szyi {PW[szyja].mean(0).round()}')
 
 # --- 3. wygładzenie twarzy (Taubin: bez kurczenia)
 face = (HW > 0.5) & (PW[:, 1] > 1470) & (PW[:, 1] < 1800) & (PW[:, 2] > np.percentile(PW[HW > 0.5, 2], 55))
@@ -127,6 +137,108 @@ lam, mu = 0.5, -0.53
 for _ in range(60 if '3' in KROKI else 0):
     PW += wf * lam * (L @ PW - PW)
     PW += wf * mu * (L @ PW - PW)
+
+# --- 4. dolna część twarzy gładka jak winylowa figurka: bez bruzd nosowo-wargowych,
+#        bez głębokich nozdrzy i szerokich ust z bryły (kształt ust i wąsów daje tekstura)
+DOLNA_ITER = int(os.environ.get('DOLNA_ITER', 250))
+dol = (HW > 0.5) & (PW[:, 1] > 1440) & (PW[:, 1] < 1665) & (PW[:, 2] > np.percentile(PW[HW > 0.5, 2], 50))
+wd = dol.astype(float)
+for _ in range(10):
+    wd = np.maximum(dol.astype(float), L @ wd * 0.9)
+wd = np.clip(wd, 0, 1)[:, None]
+for _ in range(DOLNA_ITER if '4' in KROKI else 0):
+    PW += wd * lam * (L @ PW - PW)
+    PW += wd * mu * (L @ PW - PW)
+
+# --- 5. obrys głowy jak na zdjęciach: w każdym wierszu szerokość (z przodu) i głębokość (z boku) głowy siatki
+#        przeskalowana do obrysu postaci na widokach styl_* (zaokrąglona góra głowy, zwężająca się broda)
+def obrys_zdjecia(k):
+    im = cv2.imread(str(HERE.parent / 'zrodla' / 'widoki' / f'styl_{k}.jpg'))
+    f = im.astype(np.float32)
+    ref = (f[:, :30].mean(1)[:, None, :] + f[:, -30:].mean(1)[:, None, :]) / 2
+    m = np.abs(f - ref).sum(2) > 36
+    m = ndimage.binary_opening(m, iterations=2)
+    lab, n = ndimage.label(m)
+    m = lab == (np.argmax(ndimage.sum(m, lab, range(1, n + 1))) + 1)
+    m = ndimage.binary_fill_holes(m)
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    dark = m & (hsv[..., 2] < 80)
+    rows = np.nonzero(m.any(1))[0]
+    bot = np.nonzero(dark.sum(1) > 60)[0][-1]
+    knee = int(rows[0] + 0.77 * (bot - rows[0]))
+    xs = np.nonzero(m[knee])[0]
+    R = B['reg'][k]
+    T = np.float32([[1, 0, R['c'] - (xs[0] + xs[-1]) / 2], [0, 1, R['bot'] - bot]])
+    return cv2.warpAffine(m.astype(np.uint8), T, (m.shape[1], m.shape[0])) > 0
+
+
+Y0, Y1 = float(os.environ.get('OBRYS_Y0', 1470)), 2060.0
+def dopasuj_obrys(k, os_, znak):
+    R = B['reg'][k]
+    m = obrys_zdjecia(k)
+    # cała bryła w wierszu (tył głowy ma małą wagę kości head), bez ramion
+    glowa = (PW[:, 1] > Y0 - 40) & (np.abs(PW[:, 0]) < (260 if os_ == 0 else 200))
+    ys = np.arange(Y0 - 40, Y1, 4.0)
+    # obrys siatki: rzut trójkątów (wierzchołki są rzadkie, duże trójkąty przechodzą przez wiele wierszy)
+    tri = wid[I]
+    keep = glowa[tri].all(1)
+    px = R['c'] + PW[:, os_] * znak * R['s']
+    py = R['bot'] - PW[:, 1] * R['s']
+    mm = np.zeros_like(m, dtype=np.uint8)
+    pts = np.stack([px, py], 1)[tri[keep]] * 4
+    cv2.fillPoly(mm, list(np.round(pts).astype(np.int32)), 1, shift=2)
+    lo_m, hi_m, lo_p, hi_p, ok = [], [], [], [], []
+    for y in ys:
+        row = int(round(R['bot'] - y * R['s']))
+        xm = np.nonzero(mm[row])[0]
+        xs = np.nonzero(m[row])[0]
+        if len(xm) < 2 or len(xs) == 0:
+            lo_m.append(0); hi_m.append(0); lo_p.append(0); hi_p.append(0); ok.append(False); continue
+        lo_m.append((xm[0] - R['c']) / R['s']); hi_m.append((xm[-1] - R['c']) / R['s'])
+        seg = ndimage.label(m[row])[0]
+        lab = seg[int(np.clip(round((xm[0] + xm[-1]) / 2), 0, m.shape[1] - 1))]
+        xs = np.nonzero(seg == lab)[0] if lab else xs
+        lo_p.append((xs[0] - R['c']) / R['s']); hi_p.append((xs[-1] - R['c']) / R['s']); ok.append(True)
+    ok = np.array(ok)
+    arr = [np.interp(ys, ys[ok], np.array(a)[ok]) for a in (lo_m, hi_m, lo_p, hi_p)]
+    from scipy.ndimage import gaussian_filter1d
+    lo_m, hi_m, lo_p, hi_p = [gaussian_filter1d(a, 6) for a in arr]
+    # nie więcej niż ±12% zmiany szerokości i ±25 j. przesunięcia krawędzi
+    lo_p = lo_m + np.clip(lo_p - lo_m, -20, 20)
+    hi_p = hi_m + np.clip(hi_p - hi_m, -20, 20)
+    sel = glowa
+    y = PW[sel, 1]
+    a0, a1, b0, b1 = (np.interp(y, ys, a) for a in (lo_m, hi_m, lo_p, hi_p))
+    v = PW[sel, os_] * znak
+    t = (v - a0) / np.maximum(a1 - a0, 1)
+    nv = b0 + t * (b1 - b0)
+    # środek twarzy (oczy, nos, usta) zostaje: tam tekstura jest dopasowana punktami i przesunięcie dałoby szwy
+    w = np.clip((y - (Y0 - 40)) / 40, 0, 1) * np.clip(np.clip((y - 1750) / 40, 0, 1) + np.clip((1590 - y) / 40, 0, 1), 0, 1)
+    PW[sel, os_] = (v + w * (nv - v)) * znak
+    print(f'obrys {k}: średnia zmiana krawędzi {np.abs(lo_p - lo_m).mean():.1f} / {np.abs(hi_p - hi_m).mean():.1f}')
+
+
+if '5' in KROKI:
+    dopasuj_obrys('przod', 0, 1)    # przód: prawo na zdjęciu = +X
+    dopasuj_obrys('lewy', 2, -1)    # lewy bok: prawo na zdjęciu = -Z
+
+# --- 6. oczy prawie na równi z twarzą (jak u winylowej figurki): płytkie oczodoły i cienkie powieki, bez cienia,
+#        przez który oczy wychodziły małe i zmrużone; kształt oka daje tekstura
+OCZY = [(-83.5, 1733.0), (96.5, 1733.0)]
+oko = np.zeros(NW, bool)
+zf = np.percentile(PW[HW > 0.5, 2], 60)
+for cx, cy in OCZY:
+    oko |= (((PW[:, 0] - cx) / 62) ** 2 + ((PW[:, 1] - cy) / 36) ** 2 < 1) & (PW[:, 2] > zf)
+from scipy.sparse.csgraph import connected_components
+_, komp = connected_components(A, directed=False)
+oko &= komp == np.bincount(komp).argmax()  # gałki oczne to osobne części: zostają bez zmian
+wo = oko.astype(float)
+for _ in range(4):
+    wo = np.maximum(oko.astype(float), L @ wo * 0.8)
+wo *= (komp == np.bincount(komp).argmax())
+wo = wo[:, None]
+for _ in range(int(os.environ.get('OCZY_ITER', 80)) if '6' in KROKI else 0):
+    PW += wo * 0.5 * (L @ PW - PW)
 
 # --- zapis: pozycje i normalne (ważone polem, po zespawaniu – bez szwów cieniowania)
 P2 = PW[wid].astype(np.float32)

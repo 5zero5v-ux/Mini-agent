@@ -17,8 +17,9 @@ Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobni
 Kształt to siatka z Miora 3D (`narzedzia/zrodla/miora/ksztalt.glb`), przygotowana przez `narzedzia/marek3d/hy_przygotuj.py`
 (dopasowanie do zdjęć, UV, szkielet i wagi). Kolory są wypalane ze zdjęć widoków postaci:
 0. `python3 narzedzia/marek3d/popraw_bryle.py` – poprawia siatkę: wydłuża głowę w pionie wg `Y_MAPA` (proporcje twarzy
-   jak na zdjęciach), usuwa bryłę słuchawek z szyi (gładka łata biharmoniczna) i wygładza twarz. Zawsze startuje
-   z `hy_pozycje_oryg.bin`/`hy_normalne_oryg.bin`, więc można go uruchamiać wielokrotnie (kroki: zmienna `KROKI`, domyślnie `123`).
+   jak na zdjęciach), usuwa bryłę słuchawek z szyi (gładka łata biharmoniczna) i wygładza twarz, wygładza bruzdy i nozdrza w dolnej części twarzy, dopasowuje obrys głowy do zdjęć z przodu i z boku
+   (bez środka twarzy) oraz spłyca oczodoły, żeby oczy nie wychodziły zmrużone. Zawsze startuje
+   z `hy_pozycje_oryg.bin`/`hy_normalne_oryg.bin`, więc można go uruchamiać wielokrotnie (kroki: zmienna `KROKI`, domyślnie `123456`).
 1. `python3 narzedzia/marek3d/dopasuj.py` – przesuwa piksele zdjęć tak, żeby leżały na odpowiednich miejscach siatki:
    twarz punktami charakterystycznymi (oczy, nos, usta, broda, uszy, linia włosów), ręce na widokach z boku wiersz po wierszu
    (tatuaż trafia na ramię, a nie na bok kamizelki). Wygląd ze stylizowanych widoków `styl_*` (jak na filmie z Gemini),
