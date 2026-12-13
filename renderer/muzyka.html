@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Mini-Marek – muzyka</title>
+  <link rel="stylesheet" href="muzyka.css">
+</head>
+<body>
+  <header>
+    <h1>Z czego gramy?</h1>
+    <div id="teraz" class="teraz">Cisza.</div>
+    <div class="row">
+      <button id="stop" class="ghost">Zatrzymaj</button>
+      <button id="pokaz" class="ghost">Pokaż odtwarzacz</button>
+    </div>
+  </header>
+
+  <section>
+    <h2>Wklej link</h2>
+    <form id="form" class="row">
+      <input id="link" type="url" placeholder="https://… (SoundCloud, YouTube Music, Spotify…)" autocomplete="off">
+      <button type="submit">Graj</button>
+    </form>
+    <div id="blad" class="blad"></div>
+  </section>
+
+  <section>
+    <h2>Zapisane playlisty</h2>
+    <ul id="zapisane" class="lista"></ul>
+  </section>
+
+  <section>
+    <h2>Serwisy</h2>
+    <div id="serwisy" class="kafle"></div>
+    <p class="uwaga">* gra w swojej aplikacji albo w przeglądarce – Mini-Marek tańczy, gdy włączysz
+      „Tańcz, gdy w komputerze gra muzyka”.</p>
+  </section>
+
+  <section>
+    <h2>Pliki z komputera</h2>
+    <div class="row">
+      <button id="folder">Graj z folderu „muzyka”</button>
+      <button id="otworzFolder" class="ghost">Otwórz folder</button>
+    </div>
+  </section>
+
+  <script src="muzyka.js"></script>
+</body>
+</html>

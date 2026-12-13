@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Mini-Marek – konfiguracja</title>
+  <link rel="stylesheet" href="muzyka.css">
+  <link rel="stylesheet" href="ustawienia.css">
+  <link rel="stylesheet" href="aplikacje.css">
+  <link rel="stylesheet" href="kreator.css">
+</head>
+<body>
+  <ol id="kroki" class="kroki"></ol>
+
+  <section class="krok" data-tytul="Witaj">
+    <h1>Cześć, tu Mini-Marek!</h1>
+    <p>Ustawimy wszystko w trzech krokach. Każdy możesz pominąć i wrócić później:
+      kliknij w postać → „Konfiguracja…”.</p>
+    <ul class="punkty">
+      <li><b>Czat AI</b> – z kim rozmawiam: agent (Hermes, OpenClaw, Open WebUI, AnythingLLM), lokalny model (Ollama, LM Studio) albo API (OpenAI, Claude, Gemini, OpenRouter…).</li>
+      <li><b>Aplikacje</b> – WhatsApp, Messenger, Telegram, Discord, poczta… Logujesz się raz, ja pilnuję wiadomości.</li>
+      <li><b>Muzyka</b> – Twoja playlista, do której tańczę.</li>
+    </ul>
+    <p class="uwaga">Klucze API zapisuję zaszyfrowane przez system (tylko na tym koncie). Hasła do aplikacji wpisujesz
+      na ich stronach logowania – Mini-Marek ich nie widzi ani nie zapisuje.</p>
+  </section>
+
+  <section class="krok" data-tytul="Czat AI">
+    <h1>Z kim mam rozmawiać?</h1>
+    <div id="dostawcy"></div>
+    <div id="karta"></div>
+  </section>
+
+  <section class="krok" data-tytul="Aplikacje">
+    <h1>Połącz aplikacje i zaloguj się</h1>
+    <p class="uwaga">„Zaloguj” otwiera okno aplikacji – zaloguj się tam (np. kod QR w WhatsAppie), potem zamknij okno.
+      Logowanie zostaje zapamiętane. „w tle” = pilnuję nowych wiadomości.</p>
+    <ul id="podlaczone" class="lista apl"></ul>
+    <h2>Dodaj</h2>
+    <div id="katalog" class="kafle"></div>
+    <button id="program" class="ghost" type="button">+ Program z komputera…</button>
+  </section>
+
+  <section class="krok" data-tytul="Muzyka">
+    <h1>Do czego tańczę?</h1>
+    <p>Wklej link do swojej playlisty – SoundCloud, YouTube Music, YouTube, Mixcloud, Spotify…</p>
+    <input id="playlista" type="url" placeholder="https://…">
+    <p class="uwaga">Później zmienisz to w oknie „Muzyka” (♪ w czacie albo w menu).</p>
+  </section>
+
+  <section class="krok" data-tytul="Gotowe">
+    <h1>Gotowe!</h1>
+    <ul id="podsumowanie" class="punkty"></ul>
+    <p>Kliknij mnie na pulpicie, żeby otworzyć menu. Przeciągnij, żeby przenieść. Dwuklik = fikołek.</p>
+  </section>
+
+  <div class="stopka">
+    <span id="info"></span>
+    <button id="wstecz" class="ghost" type="button">Wstecz</button>
+    <button id="dalej" type="button">Dalej</button>
+  </div>
+  <script src="kreator.js"></script>
+</body>
+</html>

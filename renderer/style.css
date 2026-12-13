@@ -45,6 +45,42 @@ body.preview {
   border-top-color: #111;
 }
 
+#menu {
+  position: absolute;
+  width: 300px;
+  padding: 10px;
+  background: #121214;
+  color: #eee;
+  border: 1px solid #2c2c31;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+#menu .m-title { font-weight: 600; font-size: 14px; margin: 0 2px 8px; display: flex; justify-content: space-between; }
+#menu .m-title button { background: none; border: 0; color: #aaa; font-size: 18px; cursor: pointer; padding: 0; }
+#menu .m-label { color: #8b90a0; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; margin: 10px 2px 5px; }
+#menu .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#menu .m-grid.four { grid-template-columns: repeat(4, 1fr); }
+#menu button.m {
+  position: relative;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: #24262e;
+  color: #eceef2;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+#menu button.m:hover { background: #31354a; }
+#menu button.m.main { background: #e0245e; color: #fff; font-weight: 600; }
+#menu button.m.on { background: #2f9e62; color: #fff; }
+#menu button.m.danger:hover { background: #8e2236; }
+#menu .badge {
+  position: absolute; top: -5px; right: -4px; min-width: 18px; padding: 1px 5px; border-radius: 9px;
+  background: #e0245e; color: #fff; font-size: 11px; font-weight: 700;
+}
+
 #chat {
   position: absolute;
   width: 310px;
@@ -78,6 +114,8 @@ body.preview {
   cursor: pointer;
 }
 .chat-head button:hover { color: #fff; }
+.head-btns { display: flex; gap: 10px; align-items: center; }
+#chatMusic { font-size: 17px; }
 
 #log {
   max-height: 260px;

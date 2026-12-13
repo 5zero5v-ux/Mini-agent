@@ -116,7 +116,7 @@ const NECK_Y = 1430;
 const neckC = centerAt(C.glowa, NECK_Y + 40);
 root.updateMatrixWorld(true);
 const head = node('head', spine, spine.worldToLocal(new THREE.Vector3(neckC[0], NECK_Y, neckC[2] - 30)).toArray());
-part(loft(C.glowa, { seg: 96, n: 2.0, nose: 0.2 }), head, 'glowa', [2048, 1024]);
+part(loft(C.glowa, { seg: 96, n: 2.0, nose: 0.2 }), head, 'glowa', [4096, 2048]);
 
 const arms = {};
 for (const L of ['L', 'R']) {
@@ -179,6 +179,8 @@ for (const { m } of bakeList) {
   d.matrix.copy(m.matrixWorld);
   depthScene.add(d);
 }
+// zbliżenia głowy (glowa_zblizenia.py): obszar [x0,y0,szer,wys] w pikselach widoku całej postaci
+const GLOWA = await (await fetch('glowa.json')).json();
 for (const k of VIEWS) {
   const R = B.reg[k];
   const [right, cam] = DIRS[k].map((v) => new THREE.Vector3(...v));
@@ -198,20 +200,23 @@ for (const k of VIEWS) {
   renderer.clear();
   renderer.render(depthScene, oc);
   renderer.setRenderTarget(null);
-  views.push({ tex, depth: rt.texture, right, cam, R });
+  const htex = await loadTex(`widok_glowa_${k}.png`);
+  views.push({ tex, depth: rt.texture, right, cam, R, htex, q: new THREE.Vector4(...GLOWA[k]) });
 }
 
 const bakeMat = new THREE.ShaderMaterial({
   uniforms: Object.fromEntries(views.flatMap((v, i) => [
     [`t${i}`, { value: v.tex }], [`d${i}`, { value: v.depth }], [`r${i}`, { value: v.right }], [`c${i}`, { value: v.cam }],
     [`p${i}`, { value: new THREE.Vector4(v.R.c, v.R.s, v.R.bot, 0) }], [`s${i}`, { value: new THREE.Vector2(v.R.w, v.R.h) }],
-  ])),
+    [`h${i}`, { value: v.htex }], [`q${i}`, { value: v.q }],
+  ]).concat([['uHead', { value: 0 }]])),
   vertexShader: `varying vec3 vW; varying vec3 vN;
     void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal);
       gl_Position = vec4(uv*2.-1., 0., 1.); }`,
   fragmentShader: `varying vec3 vW; varying vec3 vN;
-    ${[0, 1, 2, 3].map((i) => `uniform sampler2D t${i}; uniform sampler2D d${i}; uniform vec3 r${i}; uniform vec3 c${i}; uniform vec4 p${i}; uniform vec2 s${i};`).join('\n')}
-    vec4 view(sampler2D t, sampler2D d, vec3 r, vec3 c, vec4 p, vec2 s, vec3 P, vec3 N){
+    ${[0, 1, 2, 3].map((i) => `uniform sampler2D t${i}; uniform sampler2D d${i}; uniform vec3 r${i}; uniform vec3 c${i}; uniform vec4 p${i}; uniform vec2 s${i}; uniform sampler2D h${i}; uniform vec4 q${i};`).join('\n')}
+    uniform float uHead;
+    vec4 view(sampler2D t, sampler2D d, vec3 r, vec3 c, vec4 p, vec2 s, sampler2D h, vec4 q, vec3 P, vec3 N){
       vec2 px = vec2(p.x + dot(P,r)*p.y, p.z - P.y*p.y);
       vec2 uv = vec2(px.x/s.x, 1. - px.y/s.y);
       if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return vec4(0.);
@@ -221,12 +226,22 @@ const bakeMat = new THREE.ShaderMaterial({
       float f = dot(N, c);
       float w = vis * smoothstep(0.05, 0.45, f) * f * f;
       vec4 col = texture2D(t, uv);
-      w *= smoothstep(0.5, 1.0, col.a);
-      return vec4(col.rgb*w, w);
+      float wb = w * smoothstep(0.5, 1.0, col.a);
+      vec4 res = vec4(col.rgb*wb, wb);
+      if (uHead > 0.5) {
+        // zbliżenie głowy: ~2,5× ostrzejsze, ma pierwszeństwo tam, gdzie je mamy
+        vec2 uh = vec2((px.x - q.x)/q.z, 1. - (px.y - q.y)/q.w);
+        if (uh.x >= 0. && uh.x <= 1. && uh.y >= 0. && uh.y <= 1.) {
+          vec4 hc = texture2D(h, uh);
+          float wh = w * hc.a * 20.;
+          res += vec4(hc.rgb*wh, wh);
+        }
+      }
+      return res;
     }
     void main(){
       vec3 N = normalize(vN);
-      vec4 a = view(t0,d0,r0,c0,p0,s0,vW,N) + view(t1,d1,r1,c1,p1,s1,vW,N) + view(t2,d2,r2,c2,p2,s2,vW,N) + view(t3,d3,r3,c3,p3,s3,vW,N);
+      vec4 a = view(t0,d0,r0,c0,p0,s0,h0,q0,vW,N) + view(t1,d1,r1,c1,p1,s1,h1,q1,vW,N) + view(t2,d2,r2,c2,p2,s2,h2,q2,vW,N) + view(t3,d3,r3,c3,p3,s3,h3,q3,vW,N);
       gl_FragColor = a.a > 0.0005 ? vec4(a.rgb/a.a, 1.) : vec4(0.);
     }`,
   side: THREE.DoubleSide,
@@ -281,6 +296,7 @@ const dummyCam = new THREE.Camera();
 for (const { m, size } of bakeList) {
   const [w, h] = size;
   const rt = new THREE.WebGLRenderTarget(w, h);
+  bakeMat.uniforms.uHead.value = m.name === 'glowa' ? 1 : 0;
   const tmp = new THREE.Mesh(m.geometry, bakeMat);
   tmp.frustumCulled = false;
   tmp.matrixAutoUpdate = false;

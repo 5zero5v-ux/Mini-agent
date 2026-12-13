@@ -41,6 +41,41 @@
         "apiKey": "",
         "apiKeyEnv": "HERMES_API_KEY",
         "limitCzasuSek": 600,
+        "extra": {},
+        "rodzaj": "agent",
+        "pomoc": "Na serwerze w ~/.hermes/.env ustaw API_SERVER_KEY (min. 16 znaków) i API_SERVER_HOST=0.0.0.0, potem „hermes gateway restart”. Tutaj wklej ten sam klucz. Port 8642."
+      },
+      "openclaw": {
+        "nazwa": "OpenClaw",
+        "rodzaj": "agent",
+        "baseUrl": "http://localhost:18789/v1",
+        "model": "openclaw/default",
+        "apiKeyEnv": "OPENCLAW_GATEWAY_TOKEN",
+        "limitCzasuSek": 600,
+        "pomoc": "W ~/.openclaw/openclaw.json włącz gateway.http.endpoints.chatCompletions.enabled: true i zrestartuj bramkę. Klucz = token bramki (gateway.auth.token). Uwaga: ten token daje pełne uprawnienia operatora – trzymaj bramkę tylko w sieci lokalnej/Tailscale. Model: openclaw/default albo openclaw/<id agenta>. Port 18789.",
+        "apiKey": "",
+        "extra": {}
+      },
+      "openwebui": {
+        "nazwa": "Open WebUI",
+        "rodzaj": "agent",
+        "baseUrl": "http://localhost:3000/api",
+        "model": "",
+        "apiKeyEnv": "OPENWEBUI_API_KEY",
+        "limitCzasuSek": 300,
+        "pomoc": "Klucz: w Open WebUI Ustawienia → Konto → Klucze API. Model: nazwa modelu albo własnego modelu/agenta z Open WebUI (z narzędziami i bazą wiedzy). „Sprawdź połączenie” pokaże dostępne nazwy.",
+        "apiKey": "",
+        "extra": {}
+      },
+      "anythingllm": {
+        "nazwa": "AnythingLLM",
+        "rodzaj": "agent",
+        "baseUrl": "http://localhost:3001/api/v1/openai",
+        "model": "",
+        "apiKeyEnv": "ANYTHINGLLM_API_KEY",
+        "limitCzasuSek": 300,
+        "pomoc": "Klucz: w AnythingLLM Ustawienia → Narzędzia → Developer API. Model = nazwa (slug) przestrzeni roboczej, np. moj-workspace. „Sprawdź połączenie” pokaże dostępne przestrzenie.",
+        "apiKey": "",
         "extra": {}
       },
       "ollama": {
@@ -50,18 +85,105 @@
         "apiKeyEnv": "",
         "extra": {
           "reasoning_effort": "low"
-        }
+        },
+        "rodzaj": "lokalny"
       },
       "gemini": {
         "nazwa": "Gemini",
         "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
         "model": "gemini-2.5-flash",
         "apiKeyEnv": "GEMINI_API_KEY",
-        "extra": {}
+        "extra": {},
+        "link": "https://aistudio.google.com/apikey",
+        "rodzaj": "api"
+      },
+      "openai": {
+        "nazwa": "OpenAI (ChatGPT)",
+        "baseUrl": "https://api.openai.com/v1",
+        "model": "gpt-4o-mini",
+        "apiKeyEnv": "OPENAI_API_KEY",
+        "link": "https://platform.openai.com/api-keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "anthropic": {
+        "nazwa": "Anthropic (Claude)",
+        "baseUrl": "https://api.anthropic.com/v1",
+        "model": "claude-haiku-5-5",
+        "apiKeyEnv": "ANTHROPIC_API_KEY",
+        "link": "https://console.anthropic.com/settings/keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "openrouter": {
+        "nazwa": "OpenRouter (wiele modeli)",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "model": "openrouter/auto",
+        "apiKeyEnv": "OPENROUTER_API_KEY",
+        "link": "https://openrouter.ai/keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "groq": {
+        "nazwa": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "model": "llama-3.3-70b-versatile",
+        "apiKeyEnv": "GROQ_API_KEY",
+        "link": "https://console.groq.com/keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "mistral": {
+        "nazwa": "Mistral",
+        "baseUrl": "https://api.mistral.ai/v1",
+        "model": "mistral-small-latest",
+        "apiKeyEnv": "MISTRAL_API_KEY",
+        "link": "https://console.mistral.ai/api-keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "deepseek": {
+        "nazwa": "DeepSeek",
+        "baseUrl": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+        "apiKeyEnv": "DEEPSEEK_API_KEY",
+        "link": "https://platform.deepseek.com/api_keys",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "api"
+      },
+      "lmstudio": {
+        "nazwa": "LM Studio (lokalnie)",
+        "baseUrl": "http://localhost:1234/v1",
+        "model": "",
+        "apiKeyEnv": "",
+        "apiKey": "",
+        "extra": {},
+        "rodzaj": "lokalny"
+      },
+      "wlasny": {
+        "nazwa": "Własny serwer / agent (zgodny z OpenAI)",
+        "baseUrl": "",
+        "model": "",
+        "apiKey": "",
+        "apiKeyEnv": "",
+        "extra": {},
+        "rodzaj": "wlasny"
       }
     }
   },
   "playlista": {
-    "url": "https://on.soundcloud.com/rJbz2Ld6L9EuTYeg7X"
+    "url": "https://on.soundcloud.com/rJbz2Ld6L9EuTYeg7X",
+    "zapisane": [
+      {
+        "nazwa": "tech – Marek Teliszewski (SoundCloud)",
+        "url": "https://on.soundcloud.com/rJbz2Ld6L9EuTYeg7X"
+      }
+    ]
   }
 }

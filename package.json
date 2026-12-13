@@ -1,7 +1,7 @@
 {
   "name": "awatar-pulpit",
   "productName": "Mini-Marek",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Mini-Marek: awatar, który chodzi po pulpicie, tańczy do techno i rozmawia po kliknięciu",
   "private": true,
   "main": "main.js",
@@ -26,6 +26,10 @@
     "files": [
       "main.js",
       "preload.js",
+      "preload-muzyka.js",
+      "preload-kreator.js",
+      "preload-aplikacje.js",
+      "preload-ustawienia.js",
       "renderer/**",
       "assets/tray.png",
       "assets/icon.png",

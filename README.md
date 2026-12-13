@@ -35,7 +35,7 @@ Brakujące ruchy (bujanie, salto, podskoki do rytmu) program robi sam.
 
 ## Instalacja z pliku exe (Windows)
 
-1. Uruchom `Mini-Marek-Setup-0.5.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
+1. Uruchom `Mini-Marek-Setup-0.6.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
    „Więcej informacji” → „Uruchom mimo to”.
 2. Instalacja idzie na konto użytkownika, bez uprawnień administratora; tworzy skrót na pulpicie i w menu Start.
 3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Marek` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).
@@ -50,12 +50,12 @@ Ikonę i opis pliku .exe ustawia `build/ikona-exe.js` (biblioteka resedit).
 
 ## Instalacja na Macu
 
-Dwie paczki w `pobierz/`: `Mini-Marek-0.5.0-mac-arm64.tar.xz` (Apple Silicon: M1, M2, M3, M4) i
-`Mini-Marek-0.5.0-mac-x64.tar.xz` (starsze Maki z procesorem Intel; który masz: menu  → Ten Mac → Układ/Procesor).
+Dwie paczki w `pobierz/`: `Mini-Marek-0.6.0-mac-arm64.tar.xz` (Apple Silicon: M1, M2, M3, M4) i
+`Mini-Marek-0.6.0-mac-x64.tar.xz` (starsze Maki z procesorem Intel; który masz: menu  → Ten Mac → Układ/Procesor).
 Aplikacja nie jest podpisana kontem Apple Developer (tylko podpis ad hoc), więc najprościej zainstalować ją w Terminalu:
 
 ```bash
-tar -xJf ~/Downloads/Mini-Marek-0.5.0-mac-arm64.tar.xz -C /Applications
+tar -xJf ~/Downloads/Mini-Marek-0.6.0-mac-arm64.tar.xz -C /Applications
 xattr -dr com.apple.quarantine /Applications/Mini-Marek.app
 open /Applications/Mini-Marek.app
 ```
@@ -67,13 +67,65 @@ Zamykanie: menu → „Zamknij Mini-Marka” albo ⌘⌥Q. Ustawienia: `~/Librar
 Budowanie (Linux): `build/zbuduj-mac.sh` – electron-builder pakuje .app, `rcodesign` podpisuje ad hoc, wynik to tar.xz
 (zip byłby większy niż limit 100 MB na plik w GitHubie). Nietestowane na prawdziwym Macu.
 
+## Połączone aplikacje
+
+Menu (kliknięcie w postać) → sekcja „Aplikacje” → „+ Połącz…” otwiera okno **Połącz aplikacje**:
+- **Dodaj z listy**: WhatsApp, Messenger, Telegram, Signal, Discord, Slack, Microsoft Teams, Outlook, Gmail,
+  Kalendarz Google, Instagram, LinkedIn, X, ChatGPT, Claude, Spotify (aplikacja). Na start podłączone są 4 komunikatory.
+- **Dodaj własną stronę**: nazwa + adres (np. poczta firmowa, system ticketowy).
+- **Dodaj program z komputera**: dowolny .exe / skrót (Windows) albo .app (macOS).
+- Na liście podłączonych: „Otwórz”, „w tle” (pilnowanie powiadomień), kolejność w menu (↑ ↓), odłączenie (✕);
+  kliknięcie w nazwę pozwala ją zmienić.
+
+Strony otwierają się w osobnych oknach z zapamiętanym logowaniem (każda aplikacja ma swoją sesję). Zamknięcie okna je
+chowa. Gdy strona ma włączone „w tle”, po starcie Mini-Marka ładuje się ukryta; nowa wiadomość = Mini-Marek macha
+i mówi, ile jest nieprzeczytanych (liczba z tytułu strony, np. „(3) WhatsApp”). Signal i Spotify nie mają wersji
+webowej z czatem/odtwarzaniem – otwierają się jako aplikacje. Logowanie Google bywa blokowane w aplikacjach innych niż
+przeglądarka – wtedy Gmail/Kalendarz lepiej dodać jako program (skrót do Chrome) albo używać w przeglądarce.
+
 ## Playlista
+
+**Okno „Muzyka”** (przycisk ♪ w dymku czatu albo menu → „Muzyka – wybierz, z czego gra…”): wybór źródła w jednym miejscu –
+pole na link, zapisane playlisty (▶ gra, ✕ usuwa z listy), kafelki serwisów, pliki z folderu „muzyka”, przyciski
+„Zatrzymaj” i „Pokaż odtwarzacz”. U góry widać, co teraz gra. Każdy wklejony link trafia na listę zapisanych.
 
 Każdy może podpiąć swoją playlistę: skopiuj link (SoundCloud, YouTube, Mixcloud…) i wybierz w menu
 „Wklej link do playlisty (ze schowka)” albo po prostu wklej link w czacie. Link zapisuje się w `config.json`
 (`playlista.url`). „Graj moją playlistę” / „Zatrzymaj playlistę” w menu; „Pokaż odtwarzacz” otwiera okno odtwarzacza
 (następny utwór, głośność). Gdy playlista gra, Mini-Marek tańczy (rytm z metronomu `bpm`, a na Windowsie z nasłuchu dźwięku).
 Domyślnie wpisana jest playlista Marka „tech” z SoundCloud.
+
+Obsługiwane serwisy (menu → „Muzyka z serwisu” albo link do playlisty):
+- w oknie Mini-Marka: **SoundCloud** (odtwarzacz widżet), **YouTube Music** (pełna strona, można się zalogować; link
+  do playlisty od razu gra), **YouTube**, **Mixcloud**, **Bandcamp** i inne strony z muzyką. Logowanie zostaje zapamiętane;
+- w swojej aplikacji albo przeglądarce: **Spotify** (link otwiera aplikację Spotify, jeśli jest zainstalowana),
+  **Apple Music**, **Tidal**, **Deezer**, **Amazon Music**. Te serwisy chronią nagrania zabezpieczeniem DRM, którego
+  Electron bez dodatkowej licencji nie odtworzy. Mini-Marek tańczy do nich, gdy włączone jest
+  „Tańcz, gdy w komputerze gra muzyka”.
+
+## Uruchomienie z kodu (Mac – sprawdzone na macOS 14, Apple Silicon)
+
+Gdy paczka .app nie startuje (Gatekeeper odrzuca podpis ad hoc), działa uruchomienie z kodu – Electron pobiera się
+wtedy z oficjalnego rejestru npm. Potrzebny Node.js LTS (nodejs.org). W Terminalu:
+
+```bash
+cd ~/Documents/Mini-agent-main
+```
+
+```bash
+npm install
+```
+
+```bash
+npm start
+```
+
+- Karta Terminala z `npm start` musi zostać otwarta, dopóki Mini-Marek ma działać.
+- Druga kopia się nie uruchomi – pierwsza powie dymkiem „Już działam!”.
+- Jeśli `npm install` nie pobierze Electrona, uruchom `node node_modules/electron/install.js` i jeszcze raz `npm start`.
+- Klucz API najlepiej wpisać w menu → „Klucze i linki” (albo w kreatorze przy pierwszym starcie).
+  Ręczna zmiana `config.json` przy działającej aplikacji też już nie ginie – aplikacja przy zapisie dołącza zmiany z dysku.
+- Domyślny czat to Hermes na prywatnym serwerze Marka – na innym komputerze wybierz w kreatorze np. Gemini.
 
 ## Uruchomienie z kodu (Windows)
 
@@ -98,7 +150,7 @@ Ikona Mini-Marka pojawia się w zasobniku obok zegara. Menu pod prawym przyciski
 
 | Akcja | Efekt |
 |---|---|
-| kliknięcie w postać | otwiera albo zamyka czat (Esc też zamyka) |
+| kliknięcie w postać | otwiera menu w dymku: Pogadaj, Muzyka, Komunikatory (z licznikiem wiadomości), Tańcz, Fikołek, Gwiazda (sam też je robi od czasu do czasu), taniec do muzyki z komputera, Model 3D, Folder ustawień, Uruchom ponownie, Więcej opcji, Schowaj, Zamknij (Esc zamyka menu) |
 | przeciągnięcie | przenosisz postać, po puszczeniu spada na pasek zadań |
 | dwuklik | salto |
 | prawy przycisk na postaci | menu (to samo co w zasobniku): wybór rozmówcy czatu, **Zamknij Mini-Marka** |
@@ -106,6 +158,30 @@ Ikona Mini-Marka pojawia się w zasobniku obok zegara. Menu pod prawym przyciski
 | muzyka w komputerze (Windows) | po ok. sekundzie zaczyna tańczyć w rytm, po ciszy wraca do chodzenia |
 
 Okno jest przezroczyste i przepuszcza kliknięcia wszędzie poza postacią i dymkiem, więc nie blokuje pulpitu.
+
+## Kreator konfiguracji
+
+Przy pierwszym uruchomieniu otwiera się kreator (później: kliknij w postać → „Konfiguracja…”):
+1. **Czat AI** – z kim rozmawia czat, w grupach:
+   - *agenci*: **Hermes** (port 8642, `API_SERVER_KEY`), **OpenClaw** (port 18789, włączone
+     `gateway.http.endpoints.chatCompletions`, klucz = token bramki, model `openclaw/default`), **Open WebUI**
+     (`/api`, klucz z Ustawienia → Konto), **AnythingLLM** (`/api/v1/openai`, model = slug przestrzeni roboczej);
+   - *modele lokalne*: Ollama, LM Studio;
+   - *API w chmurze*: Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral, DeepSeek;
+   - *własny serwer / agent* zgodny z OpenAI.
+   Przy każdym: podpowiedź, co ustawić po stronie serwera, „Sprawdź połączenie” i „Gdzie wziąć klucz ↗”.
+2. **Aplikacje** – podłączanie z listy i logowanie: „Zaloguj” otwiera okno aplikacji (np. kod QR WhatsAppa),
+   logowanie zostaje zapamiętane; „w tle” = pilnowanie wiadomości. Hasła wpisuje się na stronach logowania –
+   Mini-Marek ich nie widzi ani nie zapisuje.
+3. **Muzyka** – link do playlisty.
+
+## Klucze i linki (bez edycji plików)
+
+Menu (kliknięcie w postać) → „Klucze i linki…”: wybór, z kim rozmawia czat (Hermes, Ollama, Gemini, własny serwer
+zgodny z OpenAI), dla każdego adres, model i klucz API, przycisk „Sprawdź połączenie” (pyta serwer o listę modeli
+i mówi, czy klucz pasuje) oraz link do playlisty. Klucze są zapisywane zaszyfrowane przez system (Windows: DPAPI,
+macOS: Pęk kluczy) w `config.json` jako `apiKeyEnc` – działają tylko na tym koncie i komputerze.
+Pole klucza nie pokazuje zapisanej wartości; „Usuń” kasuje klucz.
 
 ## Konfiguracja – `config.json`
 

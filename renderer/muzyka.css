@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 16px 18px 20px;
+  background: #15161a; color: #eceef2;
+  font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+h1 { font-size: 19px; margin: 0 0 4px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #8b90a0; margin: 18px 0 8px; }
+.teraz { color: #b8bccb; margin-bottom: 10px; }
+.teraz.gra { color: #7ee2a8; }
+.row { display: flex; gap: 8px; align-items: center; }
+input {
+  flex: 1; min-width: 0; padding: 9px 11px; border-radius: 9px;
+  border: 1px solid #333744; background: #1e2027; color: inherit; font: inherit;
+}
+input:focus { outline: none; border-color: #e0245e; }
+button {
+  padding: 9px 14px; border-radius: 9px; border: 0; cursor: pointer;
+  background: #e0245e; color: #fff; font: inherit; font-weight: 600;
+}
+button:hover { filter: brightness(1.1); }
+button.ghost { background: #262934; color: #dfe2ea; font-weight: 500; }
+button.on { background: #2f9e62; }
+.blad { color: #ff7b8f; min-height: 1.2em; margin-top: 6px; }
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li {
+  display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; background: #1e2027; margin-bottom: 6px;
+}
+.lista li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.lista li span:hover { color: #fff; text-decoration: underline; }
+.lista li button { padding: 4px 9px; }
+.lista .pusto { color: #8b90a0; background: none; padding-left: 0; }
+.kafle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kafle button { background: #262934; color: #eceef2; font-weight: 500; padding: 12px 6px; }
+.kafle button:hover { background: #31354a; }
+.uwaga { color: #8b90a0; font-size: 12px; margin: 8px 0 0; }

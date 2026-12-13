@@ -1,0 +1,12 @@
+.kroki { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; counter-reset: k; }
+.kroki li { flex: 1; text-align: center; font-size: 12px; color: #8b90a0; padding: 6px 0; border-bottom: 3px solid #262934; }
+.kroki li.akt { color: #fff; border-color: #e0245e; }
+.kroki li.zrob { color: #b8bccb; border-color: #6b2a3e; }
+#dostawcy h2.grupa { margin-top: 12px; }
+.krok { display: none; }
+.krok.akt { display: block; }
+.punkty { padding-left: 18px; color: #d4d7e0; }
+.punkty li { margin-bottom: 6px; }
+#playlista { width: 100%; }
+#program { margin-top: 10px; }
+.apl li .zaloguj { background: #e0245e; color: #fff; }

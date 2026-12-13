@@ -12,10 +12,14 @@
 
   <div id="say" class="hidden"></div>
 
+  <div id="menu" class="hidden" role="menu" aria-label="Menu Mini-Marka"></div>
   <div id="chat" class="hidden" role="dialog" aria-label="Rozmowa z Mini-Markiem">
     <div class="chat-head">
       <span>Mini-Marek</span>
-      <button id="chatClose" type="button" title="Zamknij (Esc)">×</button>
+      <span class="head-btns">
+        <button id="chatMusic" type="button" title="Muzyka – wybierz, z czego gra">♪</button>
+        <button id="chatClose" type="button" title="Zamknij (Esc)">×</button>
+      </span>
     </div>
     <div id="log" aria-live="polite"></div>
     <form id="chatForm" autocomplete="off">

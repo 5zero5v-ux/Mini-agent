@@ -1,0 +1,7 @@
+.col { display: flex; flex-direction: column; gap: 8px; }
+.apl li { gap: 6px; }
+.apl li .nazwa { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.apl li .typ { color: #8b90a0; font-size: 11px; }
+.apl li button { padding: 4px 8px; }
+.apl li label { display: flex; align-items: center; gap: 4px; color: #b8bccb; font-size: 12px; cursor: pointer; }
+.apl .licznik { background: #e0245e; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 700; }

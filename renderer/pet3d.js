@@ -128,6 +128,7 @@ let model = null;
 let mixer = null;
 let HW = SIZE * 0.3; // połowa szerokości do trafiania kursorem
 const actions = {};
+const joints = {}; // barki i biodra – rozłożenie rąk i nóg przy gwieździe
 const ROLES = {
   chod: /walk|chod/i,
   bezczynnosc: /idle|breath|stand|bezczyn/i,
@@ -156,6 +157,10 @@ if (main) {
   model.position.y -= box.min.y;
   HW = clamp((box.max.x - box.min.x) / 2, SIZE * 0.18, SIZE * 0.4);
   turnG.add(model);
+  for (const n of ['shoulderL', 'shoulderR', 'legL', 'legR']) {
+    const o = model.getObjectByName(n);
+    if (o) joints[n] = { o, base: null };
+  }
   mixer = new THREE.AnimationMixer(model);
 
   const generic = (n) => /^(mixamo\.com|take ?\d*|animation|default|)$/i.test(n || '');
@@ -226,12 +231,18 @@ function setMode(mode, dur = 0) {
     if (actions.sluchawki) play('sluchawki', { restart: true, fade: 0.25 });
   }
   if (mode === 'flip') play('salto', { restart: true, fade: 0.15 });
+  if (mode === 'gwiazda') {
+    // gwiazda w stronę, gdzie jest miejsce
+    const room = window.innerWidth - S.x;
+    if (S.x < SIZE * 1.6) S.dir = 1; else if (room < SIZE * 1.6) S.dir = -1;
+  }
 }
 function pickNext() {
   if (chatOpen) return setMode('chat');
   if (musicOn()) return setMode('dance');
   const r = Math.random();
-  if (r < 0.14) return setMode('flip', 1.1);
+  if (r < 0.08) return setMode('flip', 1.1);
+  if (r < 0.14) return setMode('gwiazda', 1.5);
   if (r < 0.36) return setMode('idle', rand(2.5, 5));
   if (r < 0.46) {
     say(LINES[Math.floor(Math.random() * LINES.length)]);
@@ -374,7 +385,7 @@ function update(t, dt) {
   if (detectors.listen) detectors.listen.tick(t);
 
   S.t += dt;
-  let tilt = 0; let flipX = 0; let spin = 0; let sx = 1; let sy = 1; let faceT = 0;
+  let tilt = 0; let flipX = 0; let rollZ = 0; let star = 0; let spin = 0; let sx = 1; let sy = 1; let faceT = 0;
   const minX = HW + 4;
   const maxX = vw - HW - 4;
 
@@ -400,7 +411,7 @@ function update(t, dt) {
       break;
     }
     case 'idle': {
-      play('bezczynnosc');
+      play(t < S.waveUntil && actions.machanie ? 'machanie' : 'bezczynnosc');
       tilt = 2.5 * Math.sin(S.t * Math.PI * 2 * 0.45); // buja się na boki
       S.lift = 0;
       if (S.t > S.dur) pickNext();
@@ -434,6 +445,25 @@ function update(t, dt) {
         }
         S.x = clamp(S.x + S.dir * SPEED * 0.6 * dt, minX, maxX);
         if (p >= 1) { S.lift = 0; S.landT = t; pickNext(); }
+      }
+      break;
+    }
+    case 'gwiazda': {
+      // gwiazda: przodem do ekranu, ręce i nogi rozłożone, obrót w płaszczyźnie ekranu w stronę ruchu
+      play('bezczynnosc');
+      const prep = 0.2;
+      if (S.t < prep) {
+        star = S.t / prep;
+        S.lift = 0;
+      } else {
+        const p = clamp((S.t - prep) / (S.dur - prep), 0, 1);
+        const a = Math.PI * 2 * ease(p);
+        star = p < 0.85 ? 1 : 1 - (p - 0.85) / 0.15;
+        rollZ = -S.dir * a;
+        // oś obrotu w biodrach (0,5 wysokości) – w poziomie opuszczamy ją, żeby dłonie dotykały ziemi
+        S.lift = -SIZE * 0.17 * Math.abs(Math.sin(a)) * (1 - Math.abs(Math.cos(a)) * 0.2);
+        S.x = clamp(S.x + S.dir * SIZE * 1.1 * dt / (S.dur - prep), minX, maxX);
+        if (p >= 1) { S.lift = 0; S.landT = t; star = 0; pickNext(); }
       }
       break;
     }
@@ -493,24 +523,44 @@ function update(t, dt) {
   S.face += (faceT - S.face) * Math.min(1, dt * 6);
   turnG.rotation.y = S.face + spin;
   flipG.rotation.x = flipX;
+  flipG.rotation.z = rollZ;
   tiltG.rotation.z = -tilt * DEG;
   tiltG.scale.set(sx, sy, sx);
   shadow.position.y = 0.5 - S.lift;
   shadow.material.opacity = clamp(1 - S.lift / (SIZE * 0.9), 0.15, 1);
+  restoreStar();
   if (mixer) mixer.update(dt);
+  applyStar(S.mode === 'gwiazda' ? star : 0);
   renderer.render(scene, camera);
 
   const feetY = gy - S.lift;
   canvas.style.transform = `translate(${S.x - CW / 2}px, ${feetY - CH * FEET}px)`;
   const headTop = feetY - SIZE * 1.02;
   if (!sayEl.classList.contains('hidden')) {
-    if (t > sayUntil || chatOpen) sayEl.classList.add('hidden');
+    if (t > sayUntil || chatOpen || menuOpen) sayEl.classList.add('hidden');
     const w = sayEl.offsetWidth;
     sayEl.style.left = `${clamp(S.x - w / 2, 6, vw - w - 6)}px`;
     sayEl.style.top = `${Math.max(6, headTop - sayEl.offsetHeight - 10)}px`;
   }
   if (chatOpen) placeChat(headTop, vw);
+  if (menuOpen) placeEl(menuEl, headTop, vw);
   updateHover();
+}
+
+function applyStar(k) {
+  // na wierzch animacji ze szkieletu: ręce w górę na boki (~150°), nogi w rozkrok (~35°);
+  // przed następnym mixer.update() stawy wracają do stanu sprzed tej zmiany (restoreStar)
+  const e = ease(clamp(k, 0, 1));
+  if (!e) return;
+  for (const [n, j] of Object.entries(joints)) {
+    const side = n.endsWith('L') ? 1 : -1;
+    const ang = (n.startsWith('shoulder') ? 150 : 35) * DEG * e * side * (M.gwiazdaStrona || 1);
+    j.base = j.o.quaternion.clone();
+    j.o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang));
+  }
+}
+function restoreStar() {
+  for (const j of Object.values(joints)) if (j.base) { j.o.quaternion.copy(j.base); j.base = null; }
 }
 
 // ---------- mysz
@@ -525,7 +575,8 @@ function overPet(x, y) {
 }
 function updateHover() {
   const over = dragging || overPet(cursor.x, cursor.y)
-    || (chatOpen && inRect(chatEl.getBoundingClientRect(), cursor.x, cursor.y, 4));
+    || (chatOpen && inRect(chatEl.getBoundingClientRect(), cursor.x, cursor.y, 4))
+    || (menuOpen && inRect(menuEl.getBoundingClientRect(), cursor.x, cursor.y, 4));
   if (over !== hover) { hover = over; if (api) api.hover(over); }
   canvas.style.cursor = overPet(cursor.x, cursor.y) ? (dragging ? 'grabbing' : 'grab') : 'default';
 }
@@ -554,7 +605,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   if (!down) return;
   canvas.releasePointerCapture(e.pointerId);
-  if (dragging) { dragging = false; S.vy = 0; setMode('fall'); } else if (chatOpen) closeChat(); else openChat();
+  if (dragging) { dragging = false; S.vy = 0; setMode('fall'); } else if (chatOpen) closeChat();
+  else if (menuOpen) closeMenu(); else if (api) openMenu(); else openChat();
   down = null;
 });
 // prawy przycisk na figurce: to samo menu co w zasobniku (z „Zamknij”)
@@ -563,6 +615,78 @@ canvas.addEventListener('contextmenu', (e) => {
   if (api && overPet(e.clientX, e.clientY)) api.showMenu();
 });
 canvas.addEventListener('dblclick', (e) => { if (overPet(e.clientX, e.clientY)) setMode('flip', 1.1); });
+
+// ---------- menu w dymku (kliknięcie w postać)
+const menuEl = $('menu');
+let menuOpen = false;
+function mBtn(label, onClick, cls = '', badge = 0) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `m ${cls}`.trim();
+  b.textContent = label;
+  if (badge) { const s = document.createElement('span'); s.className = 'badge'; s.textContent = badge; b.append(s); }
+  b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+  return b;
+}
+function mGrid(items, four = false) {
+  const g = document.createElement('div');
+  g.className = four ? 'm-grid four' : 'm-grid';
+  g.append(...items);
+  return g;
+}
+function mLabel(t) { const d = document.createElement('div'); d.className = 'm-label'; d.textContent = t; return d; }
+async function renderMenu() {
+  const d = await api.menuData();
+  const act = (a, arg, keep = false) => async () => { if (!keep) closeMenu(); await api.menuAction(a, arg); if (keep) renderMenu(); };
+  const title = document.createElement('div');
+  title.className = 'm-title';
+  const tt = document.createElement('span');
+  tt.textContent = 'Mini-Marek';
+  const x = document.createElement('button');
+  x.textContent = '×';
+  x.title = 'Zamknij menu (Esc)';
+  x.addEventListener('click', closeMenu);
+  title.append(tt, x);
+  menuEl.replaceChildren(
+    title,
+    mGrid([
+      mBtn('💬 Pogadaj', () => { closeMenu(); openChat(); }, 'main'),
+      mBtn('♪ Muzyka', act('muzyka'), 'main'),
+    ]),
+    ...(d.muzykaGra ? [mGrid([mBtn(`■ Zatrzymaj muzykę${d.teraz ? ` (${d.teraz})` : ''}`, act('stop-muzyka', null, true))])] : []),
+    mLabel('Aplikacje'),
+    mGrid([...d.kom.map((k) => mBtn(k.nazwa, act('kom', k.key), '', k.n)), mBtn('+ Połącz…', act('aplikacje'))], true),
+    mLabel('Zabawa'),
+    mGrid([
+      mBtn('Tańcz', act('dance', null, true), d.dance ? 'on' : ''),
+      mBtn('Fikołek', () => { closeMenu(); setMode('flip', 1.1); }),
+      mBtn('Gwiazda', () => { closeMenu(); setMode('gwiazda', 1.5); }),
+    ]),
+    mGrid([mBtn('Tańcz, gdy w komputerze gra muzyka', act('listen', null, true), d.listen ? 'on' : '')]),
+    mLabel('Ustawienia'),
+    mGrid([
+      mBtn('Konfiguracja…', act('kreator')),
+      mBtn('Klucze i linki…', act('klucze')),
+      mBtn('Model 3D…', act('model')),
+      mBtn('Folder ustawień', act('folder')),
+      mBtn('Więcej opcji…', act('menu-systemowe')),
+    ]),
+    mGrid([
+      mBtn('Schowaj', act('schowaj')),
+      mBtn(`Zamknij (${d.zamknij})`, act('zamknij'), 'danger'),
+    ]),
+  );
+  menuEl.querySelectorAll('.m-grid').forEach((g) => { if (g.children.length === 1) g.style.gridTemplateColumns = '1fr'; });
+}
+async function openMenu() {
+  await renderMenu();
+  menuOpen = true;
+  menuEl.classList.remove('hidden');
+  sayEl.classList.add('hidden');
+  if (api) api.focus();
+}
+function closeMenu() { menuOpen = false; menuEl.classList.add('hidden'); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuOpen) closeMenu(); });
 
 // ---------- czat
 const history = [];
@@ -578,17 +702,18 @@ function addMsg(cls, text) {
   logEl.scrollTop = logEl.scrollHeight;
   return el;
 }
-function placeChat(headTop, vw) {
-  const w = chatEl.offsetWidth;
-  const h = chatEl.offsetHeight;
+function placeChat(headTop, vw) { placeEl(chatEl, headTop, vw); }
+function placeEl(el, headTop, vw) {
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
   let left = clamp(S.x - w / 2, 8, vw - w - 8);
   let top = headTop - h - 12;
   if (top < 8) {
     top = 8;
     left = clamp(S.x + HW + w + 16 < vw ? S.x + HW + 12 : S.x - HW - w - 12, 8, vw - w - 8);
   }
-  chatEl.style.left = `${left}px`;
-  chatEl.style.top = `${top}px`;
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
 }
 function openChat() {
   chatOpen = true;
@@ -605,6 +730,7 @@ function openChat() {
 }
 function closeChat() { chatOpen = false; chatEl.classList.add('hidden'); }
 $('chatClose').addEventListener('click', closeChat);
+$('chatMusic').addEventListener('click', () => api?.openMusic());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chatOpen) closeChat(); });
 
 const onChunk = (d) => {
@@ -622,7 +748,7 @@ formEl.addEventListener('submit', async (e) => {
   if (!text || busy) return;
   inputEl.value = '';
   // link do playlisty wklejony w czacie: Mini-Marek go zapamiętuje i puszcza
-  if (api && /^https?:\/\/\S*(soundcloud|youtu|mixcloud|spotify|bandcamp)\S*$/i.test(text)) {
+  if (api && /^https?:\/\/\S*(soundcloud|youtu|mixcloud|spotify|bandcamp|music\.apple|tidal|deezer|music\.amazon)\S*$/i.test(text)) {
     addMsg('me', text);
     if (await api.setPlaylist(text)) addMsg('bot', 'Zapisane! Puszczam Twoją playlistę i zaraz tańczę.');
     return;
@@ -654,6 +780,11 @@ async function command(c) {
   switch (c) {
     case 'chat': if (chatOpen) closeChat(); else openChat(); break;
     case 'flip': setMode('flip', 1.1); break;
+    case 'gwiazda': setMode('gwiazda', 1.5); break;
+    case 'wave': // nowa wiadomość w komunikatorze: staje i macha
+      if (!chatOpen && !['drag', 'fall', 'flip', 'gwiazda', 'dance'].includes(S.mode)) setMode('idle', 3);
+      if (actions.machanie) { play('machanie', { restart: true, fade: 0.2 }); S.waveUntil = now() + actions.machanie.getClip().duration * 0.9; }
+      break;
     case 'dance-on': beat.metro = true; beat.nextMetro = now(); break;
     case 'dance-off': beat.metro = false; break;
     case 'music-on': if (!(await startMusic())) api?.setMenuState({ music: false }); break;

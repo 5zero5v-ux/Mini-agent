@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Mini-Marek – klucze i linki</title>
+  <link rel="stylesheet" href="muzyka.css">
+  <link rel="stylesheet" href="ustawienia.css">
+</head>
+<body>
+  <h1>Klucze i linki</h1>
+  <p class="uwaga" id="szyfr"></p>
+
+  <h2>Z kim rozmawia czat</h2>
+  <div id="wybor" class="kafle"></div>
+
+  <div id="karty"></div>
+
+  <h2>Playlista</h2>
+  <div class="row">
+    <input id="playlista" type="url" placeholder="https://… (SoundCloud, YouTube Music, Spotify…)">
+  </div>
+
+  <div class="stopka">
+    <span id="zapisano"></span>
+    <button id="zapisz">Zapisz</button>
+  </div>
+  <script src="ustawienia.js"></script>
+</body>
+</html>

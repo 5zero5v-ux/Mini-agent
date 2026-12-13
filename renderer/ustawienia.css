@@ -1,0 +1,19 @@
+body { padding-bottom: 80px; }
+.karta { background: #1b1d24; border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+.karta.wybrany { outline: 2px solid #e0245e; }
+.karta h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+.karta h3 small { color: #8b90a0; font-weight: 400; font-size: 12px; }
+.pole { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; margin-bottom: 7px; }
+.pole label { color: #b8bccb; font-size: 13px; }
+.klucz { display: flex; gap: 6px; }
+.klucz input { flex: 1; }
+.klucz button { padding: 6px 10px; }
+.wynik { font-size: 12px; min-height: 1.2em; margin-top: 4px; color: #b8bccb; word-break: break-word; }
+.wynik.ok { color: #7ee2a8; }
+.wynik.zle { color: #ff7b8f; }
+.kafle button.on { background: #e0245e; color: #fff; font-weight: 600; }
+.stopka {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 18px; background: #15161a; border-top: 1px solid #262934;
+  display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+}
+#zapisano { color: #7ee2a8; }
