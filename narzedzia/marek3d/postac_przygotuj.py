@@ -66,7 +66,9 @@ A[:, 2] += ch[2]
 
 # --- kółko w lewym uchu spłaszczone do małego krążka przy płatku (tunel); kolor daje tekstura
 # (kółko przechodzi przez płatek: część przed płatkiem x > 221, część za nim x < 200; płatek ma x ok. 205–220)
-elip = ((A[:, 2] - 24) / 27) ** 2 + ((A[:, 1] - 1648) / 31) ** 2 < 1
+# Nowa bryła (2026-12-13 wieczór) ma w uchu gotowy tunel (krążek), nie kółko: KOLKO=1 tylko dla starej bryły.
+KOLKO = __import__('os').environ.get('KOLKO', '0') == '1'
+elip = (((A[:, 2] - 24) / 27) ** 2 + ((A[:, 1] - 1648) / 31) ** 2 < 1) & KOLKO
 kolko = elip & ((A[:, 0] > 221) | ((A[:, 0] > 175) & (A[:, 0] < 200)))
 # trójkąty łączące kółko z płatkiem też znikają (inaczej zostaje czarna „kokardka”); dziurę zakrywa krążek tunelu
 kolko_tri = np.zeros(len(I), bool)
@@ -91,15 +93,63 @@ if BEZ_SLUCHAWEK:
     HI = np.fromfile(HERE / 'hy_indeksy.bin', np.uint32).reshape(-1, 3)
     HUV = np.fromfile(HERE / 'hy_uv.bin', np.float32).reshape(-1, 2)
     hm = _tm.Trimesh(HP, HI, process=False)
-    gor = np.where(A[:, 2] < 30, 1545, 1460)  # z tyłu pałąk sięga wyżej (nad kołnierz); z przodu broda zostaje
-    pas = (A[:, 1] > 1270) & (A[:, 1] < gor) & (np.abs(A[:, 0]) < 235)
-    cp_, dist_, fid_ = _tm.proximity.closest_point(hm, A[pas])
-    na_zewn = ((A[pas] - cp_) * hm.face_normals[fid_]).sum(1) > 0
-    def _g(a, b, v):
-        u = np.clip((v - a) / (b - a), 0, 1)
-        return u * u * (3 - 2 * u)
-    y_, x_ = A[pas, 1], np.abs(A[pas, 0])
-    w_ = _g(1270, 1300, y_) * (1 - _g(gor[pas] - 30, gor[pas], y_)) * (1 - _g(205, 235, x_)) * na_zewn * _g(3, 8, dist_)
+    if __import__('os').environ.get('SLUCHAWKI_METODA', 'profil') == 'hy':
+        # stara bryła (postać sprzed 2026-12-13 wieczór): szyja dociągnięta do siatki hy
+        gor = np.where(A[:, 2] < 30, 1545, 1460)  # z tyłu pałąk sięga wyżej (nad kołnierz); z przodu broda zostaje
+        pas = (A[:, 1] > 1270) & (A[:, 1] < gor) & (np.abs(A[:, 0]) < 235)
+        cp_, dist_, fid_ = _tm.proximity.closest_point(hm, A[pas])
+        na_zewn = ((A[pas] - cp_) * hm.face_normals[fid_]).sum(1) > 0
+
+        def _g(a, b, v):
+            u = np.clip((v - a) / (b - a), 0, 1)
+            return u * u * (3 - 2 * u)
+        y_, x_ = A[pas, 1], np.abs(A[pas, 0])
+        w_ = _g(1270, 1300, y_) * (1 - _g(gor[pas] - 30, gor[pas], y_)) * (1 - _g(205, 235, x_)) * na_zewn * _g(3, 8, dist_)
+    else:
+        # słuchawki są zrośnięte z szyją i kamizelką (jedna bryła): w każdym przekroju poziomym wokół osi szyi
+        # liczony jest „wewnętrzny” profil ciała (najmniejszy promień w danym kierunku, wygładzony), a wszystko,
+        # co wystaje dalej (muszle na piersi, obręcze przy brodzie, pałąk na karku), jest na niego rzutowane
+        from scipy.ndimage import gaussian_filter, median_filter
+
+        def _g0(a, b, v):
+            u = np.clip((v - a) / (b - a), 0, 1)
+            return u * u * (3 - 2 * u)
+        OS_Z = 40.0
+        Y0, Y1, DY, NT = 1262, 1590, 4, 180
+        gor = 1530 + 55 * _g0(120, 40, A[:, 2])  # z tyłu pałąk sięga wyżej (na kark), z przodu broda zostaje
+        pas = (A[:, 1] > 1268) & (A[:, 1] < gor) & (np.abs(A[:, 0]) < 245)
+        ang = np.arctan2(A[:, 0], A[:, 2] - OS_Z)
+        rad = np.hypot(A[:, 0], A[:, 2] - OS_Z)
+        bins = (np.abs(A[:, 0]) < 245) & (A[:, 1] > Y0) & (A[:, 1] < Y1)
+        iy = ((A[bins, 1] - Y0) // DY).astype(int)
+        it = (((ang[bins] + np.pi) / (2 * np.pi) * NT).astype(int)) % NT
+        ny = (Y1 - Y0) // DY + 1
+        prof = np.full((ny, NT), np.inf)
+        np.minimum.at(prof, (iy, it), rad[bins])
+        for _ in range(40):  # puste komórki: najbliższe sąsiednie
+            pusto = ~np.isfinite(prof)
+            if not pusto.any():
+                break
+            pp_ = np.where(pusto, np.inf, prof)
+            sasiad = np.min(np.stack([np.roll(pp_, 1, 1), np.roll(pp_, -1, 1), np.roll(pp_, 1, 0), np.roll(pp_, -1, 0)]), 0)
+            prof = np.where(pusto & np.isfinite(sasiad), sasiad, prof)
+        _pw = np.pad(prof, ((0, 0), (8, 8)), mode='wrap')
+        prof = median_filter(_pw, size=(5, 7), mode='nearest')[:, 8:-8]
+        prof = np.minimum(prof, gaussian_filter(prof, (2.5, 3), mode=('nearest', 'wrap')) + 2)
+        prof = gaussian_filter(prof, (1.5, 2), mode=('nearest', 'wrap'))
+        jy = np.clip(((A[pas, 1] - Y0) / DY).astype(int), 0, ny - 1)
+        jt = (((ang[pas] + np.pi) / (2 * np.pi) * NT).astype(int)) % NT
+        r_cel = prof[jy, jt]
+        dist_ = rad[pas] - r_cel
+        cp_ = A[pas].copy()
+        cp_[:, 0] = np.sin(ang[pas]) * r_cel
+        cp_[:, 2] = OS_Z + np.cos(ang[pas]) * r_cel
+
+        def _g(a, b, v):
+            u = np.clip((v - a) / (b - a), 0, 1)
+            return u * u * (3 - 2 * u)
+        y_, x_ = A[pas, 1], np.abs(A[pas, 0])
+        w_ = _g(1268, 1285, y_) * (1 - _g(gor[pas] - 20, gor[pas], y_)) * (1 - _g(225, 245, x_)) * _g(3, 9, dist_)
     # wygładzenie wag po siatce (bez ostrych krawędzi)
     w_sl[np.flatnonzero(pas)] = w_
     qq = np.round(A * 10).astype(np.int64)
@@ -121,6 +171,24 @@ if BEZ_SLUCHAWEK:
     cel = A.copy()
     cel[pas] = cp_
     A = A + w_sl[:, None] * (cel - A)
+    if __import__('os').environ.get('SLUCHAWKI_METODA', 'profil') != 'hy':
+        # po rzucie muszle są „zgniecione” na powierzchni (zakładki trójkątów): rozluźnienie siatki w tym miejscu
+        # (średnia sąsiadów) i ponowny rzut na profil, kilka razy
+        ruch = np.zeros(nw_)
+        np.maximum.at(ruch, wid_, w_sl)
+        Aw = np.zeros((nw_, 3))
+        Aw[wid_] = A
+        for _ in range(int(__import__('os').environ.get('ROZLUZNIJ', 40))):
+            Aw = Aw + ruch[:, None] * 0.7 * ((L_ @ Aw) - Aw)
+            ang_w = np.arctan2(Aw[:, 0], Aw[:, 2] - OS_Z)
+            jy_w = np.clip(((Aw[:, 1] - Y0) / DY).astype(int), 0, ny - 1)
+            jt_w = (((ang_w + np.pi) / (2 * np.pi) * NT).astype(int)) % NT
+            r_w = prof[jy_w, jt_w]
+            rr = np.hypot(Aw[:, 0], Aw[:, 2] - OS_Z)
+            k_w = np.where(ruch > 0.5, r_w / np.maximum(rr, 1e-6), 1)
+            Aw[:, 0] *= k_w
+            Aw[:, 2] = OS_Z + (Aw[:, 2] - OS_Z) * k_w
+        A = Aw[wid_]
     print(f'słuchawki: {int((w_sl > 0.5).sum())} wierzchołków dociągniętych do szyi/kamizelki')
 
 
@@ -267,6 +335,8 @@ if __import__('os').environ.get('TWARZ', '1') == '1':
     w_r *= bok_brwi
     suma = w_f + w_l + w_r
     wt = np.clip(suma, 0, 1) * obszar
+    # miejsca po słuchawkach bez zdjęcia twarzy (na zdjęciu z przodu słuchawki wiszą na szyi)
+    wt *= 1 - np.clip((w_sl[I[t]] * bc).sum(1) * 1.6, 0, 1)
     sel = wt > 0.001
     fc = np.zeros((sel.sum(), 3), np.float32)
     src = np.array([do_bryly(a)[:2] for a, _ in TWARZ])
@@ -310,9 +380,11 @@ if __import__('os').environ.get('TWARZ', '1') == '1':
         col[sa] = np.clip(col[sa] * (1 - wa[:, None]) + fa * wa[:, None], 0, 255).astype(np.uint8)
         print(f'tatuaż: {sa.sum()} texeli, korekta barwy {np.round(g_a, 2)}')
     # czarny tunel w lewym uchu (jak na zdjęciach) zamiast kółka: czarny krążek na płatku ucha
-    TUNEL = (24.0, 1648.0)  # (z, y) środka, lewe ucho = +X
+    # (z, y) środka i promień, lewe ucho = +X; stara bryła: TUNEL=24,1648,10 TUNEL_X=190
+    TUNEL = [float(v) for v in __import__('os').environ.get('TUNEL', '34,1643,11').split(',')]
+    TUNEL_X = float(__import__('os').environ.get('TUNEL_X', 230))
     d_t = np.hypot(zs_h - TUNEL[0], ys_h - TUNEL[1])
-    w_t = (1 - gladko(9, 11, d_t)) * gladko(190, 200, xs_h)
+    w_t = (1 - gladko(TUNEL[2] - 1, TUNEL[2] + 1, d_t)) * gladko(TUNEL_X, TUNEL_X + 6, xs_h)
     # dawne kółko poza krążkiem: kolor skóry płatka (mediana sąsiednich texeli)
     st = kolko_tri[t]
     ok_s = (d_t < 30) & (d_t > 14) & ~kolko_tri[t] & (xs_h > 195)
@@ -325,6 +397,90 @@ if BEZ_SLUCHAWEK and (w_sl > 0).any():
     w_tx = (w_sl[I[t]] * bc).sum(1)
     sel_s = w_tx > 0.01
     XA = (A[I[t[sel_s]]] * bc[sel_s][..., None]).sum(1)
+SL_PROFIL = __import__('os').environ.get('SLUCHAWKI_METODA', 'profil') != 'hy'
+if BEZ_SLUCHAWEK and (w_sl > 0).any() and SL_PROFIL:
+    # kolor miejsc po słuchawkach jak na zdjęciach bez słuchawek: dół to czarny kołnierz koszuli/kamizelki,
+    # wyżej kolor z pasa tuż nad miejscem po słuchawkach w tym samym kierunku (kark, skóra szyi, broda z przodu)
+    XT = (A[I[t]] * bc[..., None]).sum(1)
+    from scipy.ndimage import gaussian_filter1d
+    NTc = 72
+    th_tf = ((np.arctan2(XT[:, 0], XT[:, 2] - OS_Z) + np.pi) / (2 * np.pi) * NTc) % NTc
+    th_t = th_tf.astype(int) % NTc
+    th_v = (((np.arctan2(A[:, 0], A[:, 2] - OS_Z) + np.pi) / (2 * np.pi) * NTc).astype(int)) % NTc
+    mv = w_sl > 0.5
+    y_lo = np.full(NTc, np.nan)
+    y_hi = np.full(NTc, np.nan)
+    for k_ in range(NTc):
+        q_ = A[mv & (th_v == k_), 1]
+        if len(q_) > 5:
+            y_lo[k_], y_hi[k_] = np.percentile(q_, 3), np.percentile(q_, 97)
+    ok_ = ~np.isnan(y_lo)
+    xx_ = np.arange(NTc)
+    y_lo = gaussian_filter1d(np.interp(xx_, xx_[ok_], y_lo[ok_], period=NTc), 2.5, mode='wrap')
+    y_hi = gaussian_filter1d(np.interp(xx_, xx_[ok_], y_hi[ok_], period=NTc), 2.5, mode='wrap')
+    # górna granica pasa do kolorowania: na bokach i z tyłu goła szyja sięga wyżej niż słuchawki (do żuchwy i karku)
+    kat_c = (xx_ + 0.5) / NTc * 2 * np.pi - np.pi  # 0 = przód
+    y_hi = np.maximum(y_hi, gaussian_filter1d(1545 - 90 * np.maximum(np.cos(kat_c), 0) ** 2, 2, mode='wrap'))
+    gora_c = np.full((NTc, 3), np.nan, np.float32)
+    nieruch = w_tx < 0.02
+    hsv_all = cv2.cvtColor(col.reshape(-1, 1, 3), cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    jasne = hsv_all[:, 2] > 70
+    for k_ in range(NTc):
+        q_ = nieruch & jasne & (th_t == k_) & (XT[:, 1] > y_hi[k_]) & (XT[:, 1] < y_hi[k_] + 30)
+        if q_.sum() > 20:
+            gora_c[k_] = np.median(col[q_], 0)
+    # z przodu (pod brodą) broda schodzi do kołnierza jak na zdjęciach: kolor brody spod podbródka
+    broda = nieruch & jasne & wlos & (XT[:, 1] > 1440) & (XT[:, 1] < 1500) & (np.abs(XT[:, 0]) < 70) & (XT[:, 2] > 150)
+    kol_brody = np.median(col[broda], 0) if broda.sum() > 50 else None
+    ok_ = ~np.isnan(gora_c[:, 0])
+    for c_ in range(3):
+        gora_c[:, c_] = np.interp(xx_, xx_[ok_], gora_c[ok_, c_], period=NTc)
+    if kol_brody is not None:
+        kat = (xx_ + 0.5) / NTc * 2 * np.pi - np.pi  # 0 = przód
+        wb = np.clip((np.cos(kat) - 0.55) / 0.3, 0, 1)[:, None]
+        gora_c = gora_c * (1 - wb) + kol_brody * wb
+    gora_c = gaussian_filter1d(gora_c, 1.5, axis=0, mode='wrap')
+    print(f'po słuchawkach: kolor brody {kol_brody}'); print('y_lo', np.round(y_lo[::4])); print('y_hi', np.round(y_hi[::4]))
+
+    def po_kacie(tab, f):  # liniowo między środkami przedziałów kąta
+        f0 = np.floor(f - 0.5).astype(int)
+        a_ = (f - 0.5 - f0)
+        a_ = a_[:, None] if tab.ndim == 2 else a_
+        return tab[f0 % NTc] * (1 - a_) + tab[(f0 + 1) % NTc] * a_
+    vest = nieruch & (XT[:, 1] > 1150) & (XT[:, 1] < 1260) & (np.abs(XT[:, 0]) < 150)
+    vh = hsv_all[vest]
+    czarny = np.median(col[vest][vh[:, 2] < 80], 0).astype(np.float32)
+    # cały pas szyi (także goła skóra, która była pod muszlami i pałąkiem) dostaje kołnierz i kolor karku/brody
+    # jak na zdjęciach bez słuchawek; tylko powierzchnia przy profilu (bez ramion i barków)
+    ylo_a, yhi_a = po_kacie(y_lo, th_tf), po_kacie(y_hi, th_tf)
+    u_a = (XT[:, 1] - ylo_a) / np.maximum(yhi_a - ylo_a, 1)
+    ang_a = np.arctan2(XT[:, 0], XT[:, 2] - OS_Z)
+    jy_a = np.clip(((XT[:, 1] - Y0) / DY).astype(int), 0, ny - 1)
+    jt_a = (((ang_a + np.pi) / (2 * np.pi) * NT).astype(int)) % NT
+    przy = np.hypot(XT[:, 0], XT[:, 2] - OS_Z) - prof[jy_a, jt_a]
+    pas_s = (u_a > 0.0) * (1 - gladko(0.92, 1.0, u_a)) * (1 - gladko(4, 10, przy)) * (1 - gladko(170, 200, np.abs(XT[:, 0])))
+    w_tx = np.maximum(w_tx, pas_s * 0.7)
+    # resztki pałąka leżące płasko na szyi (nie wystają, więc nie zostały przesunięte): ciemne, szare texele
+    # w górnej części pasa po słuchawkach dostają kolor karku/brody
+    u_all = (XT[:, 1] - po_kacie(y_lo, th_tf)) / np.maximum(po_kacie(y_hi, th_tf) - po_kacie(y_lo, th_tf), 1)
+    resztki = (u_all > 0.5) & (u_all < 1.25) & (hsv_all[:, 2] < 95) & (hsv_all[:, 1] < 90) & (np.abs(XT[:, 0]) < 240)
+    w_tx = np.maximum(w_tx, resztki * 1.0)
+    sel_s = w_tx > 0.01
+    ys_ = XT[sel_s, 1]
+    tf = th_tf[sel_s]
+    ylo_t, yhi_t = po_kacie(y_lo, tf), po_kacie(y_hi, tf)
+    u_ = (ys_ - ylo_t) / np.maximum(yhi_t - ylo_t, 1)
+    KOL = float(__import__('os').environ.get('KOLNIERZ', 0.62))  # wysokość kołnierza (część pasa po słuchawkach)
+    f_ = gladko(KOL - 0.04, KOL + 0.04, u_)[:, None]
+    kol = czarny * (1 - f_) + po_kacie(gora_c, tf) * f_
+    # krawędź kołnierza lekko przyciemniona, kołnierz z delikatnym połyskiem ku górze
+    kol *= (1 - 0.25 * np.exp(-((u_ - KOL) / 0.03) ** 2))[:, None]
+    kol = np.where(f_ < 0.5, kol * (0.85 + 0.3 * np.clip(u_ / KOL, 0, 1))[:, None], kol)
+    wq = np.clip(w_tx[sel_s] * 1.6, 0, 1)[:, None]
+    col = col.copy()
+    col[sel_s] = np.clip(col[sel_s] * (1 - wq) + kol * wq, 0, 255).astype(np.uint8)
+    print(f'słuchawki: {sel_s.sum()} texeli z sąsiedztwa')
+elif BEZ_SLUCHAWEK and (w_sl > 0).any():
     cps = np.zeros_like(XA)
     fids = np.zeros(len(XA), np.int64)
     for i0 in range(0, len(XA), 20000):  # partiami: closest_point zużywa dużo pamięci
@@ -420,6 +576,16 @@ for a in range(3):
     np.add.at(NWn, wid[I[:, a]], fn)
 NWn /= np.maximum(np.linalg.norm(NWn, axis=1, keepdims=True), 1e-9)
 
+if BEZ_SLUCHAWEK and SL_PROFIL and (w_sl > 0).any():
+    # w miejscu po słuchawkach normalne z kształtu profilu (poziomo od osi szyi), bez plam z zakładek trójkątów
+    wn_ = np.zeros(NW)
+    np.maximum.at(wn_, wid, w_sl)
+    Aw_ = np.zeros((NW, 3))
+    Aw_[wid] = A
+    radial = np.stack([Aw_[:, 0], np.zeros(NW), Aw_[:, 2] - OS_Z], 1)
+    radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
+    NWn = NWn * (1 - wn_[:, None]) + radial * wn_[:, None]
+    NWn /= np.maximum(np.linalg.norm(NWn, axis=1, keepdims=True), 1e-9)
 A.astype(np.float32).tofile(HERE / 'pc_pozycje.bin')
 NWn[wid].astype(np.float32).tofile(HERE / 'pc_normalne.bin')
 UV.tofile(HERE / 'pc_uv.bin')
