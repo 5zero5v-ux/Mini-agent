@@ -237,6 +237,90 @@ function dilateParts(px, w, h, labels) {
   dilate(px, w, h); // reszta (tło atlasu między wyspami UV)
 }
 
+// texele niewidoczne na zdjęciach: kolor rozlewany po siatce (od sąsiednich widocznych wierzchołków tej samej części),
+// potem wpisany do tekstury z interpolacją po trójkątach – gładko, bez „pikselozy” kwadratów z wypełniania piramidą
+function meshFill(px, w, h) {
+  const pos = geo.getAttribute('position'); const uvA = geo.getAttribute('uv'); const partA = geo.getAttribute('part');
+  const idx = geo.getIndex().array; const n = pos.count;
+  // wierzchołki rozcięte na szwach UV mają te same współrzędne: wspólny numer
+  const key = new Map(); const wid = new Int32Array(n); let nw = 0;
+  for (let v = 0; v < n; v += 1) {
+    const k = `${Math.round(pos.getX(v) * 10)},${Math.round(pos.getY(v) * 10)},${Math.round(pos.getZ(v) * 10)}`;
+    let id = key.get(k);
+    if (id === undefined) { id = nw; nw += 1; key.set(k, id); }
+    wid[v] = id;
+  }
+  const part = new Float32Array(nw); for (let v = 0; v < n; v += 1) part[wid[v]] = partA.getX(v);
+  const nb = Array.from({ length: nw }, () => new Set());
+  for (let i = 0; i < idx.length; i += 3) {
+    for (let a = 0; a < 3; a += 1) {
+      const p = wid[idx[i + a]]; const q = wid[idx[i + (a + 1) % 3]];
+      if (part[p] === part[q]) { nb[p].add(q); nb[q].add(p); }
+    }
+  }
+  const col = new Float32Array(nw * 3); const cnt = new Float32Array(nw);
+  for (let v = 0; v < n; v += 1) {
+    const x0 = Math.floor(uvA.getX(v) * w); const y0 = Math.floor(uvA.getY(v) * h);
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const x = Math.min(w - 1, Math.max(0, x0 + dx)); const y = Math.min(h - 1, Math.max(0, y0 + dy));
+        const i = (y * w + x) * 4;
+        if (px[i + 3] === 0) continue;
+        const o = wid[v] * 3;
+        col[o] += px[i]; col[o + 1] += px[i + 1]; col[o + 2] += px[i + 2]; cnt[wid[v]] += 1;
+      }
+    }
+  }
+  const known = new Uint8Array(nw);
+  for (let v = 0; v < nw; v += 1) if (cnt[v] > 0) { known[v] = 1; for (let c = 0; c < 3; c += 1) col[v * 3 + c] /= cnt[v]; }
+  // najpierw front (najbliższy znany), potem wygładzanie tylko nieznanych
+  const has = known.slice(); let front = [];
+  for (let v = 0; v < nw; v += 1) if (has[v]) front.push(v);
+  while (front.length) {
+    const next = [];
+    for (const v of front) {
+      for (const q of nb[v]) {
+        if (has[q]) continue;
+        let r = 0; let g = 0; let b = 0; let k = 0;
+        for (const z of nb[q]) if (has[z]) { r += col[z * 3]; g += col[z * 3 + 1]; b += col[z * 3 + 2]; k += 1; }
+        col[q * 3] = r / k; col[q * 3 + 1] = g / k; col[q * 3 + 2] = b / k; has[q] = 1; next.push(q);
+      }
+    }
+    front = next;
+  }
+  for (let it = 0; it < 60; it += 1) {
+    for (let v = 0; v < nw; v += 1) {
+      if (known[v] || !has[v] || !nb[v].size) continue;
+      let r = 0; let g = 0; let b = 0;
+      for (const z of nb[v]) { r += col[z * 3]; g += col[z * 3 + 1]; b += col[z * 3 + 2]; }
+      const k = nb[v].size;
+      col[v * 3] = r / k; col[v * 3 + 1] = g / k; col[v * 3 + 2] = b / k;
+    }
+  }
+  const vc = new Float32Array(n * 3);
+  for (let v = 0; v < n; v += 1) for (let c = 0; c < 3; c += 1) vc[v * 3 + c] = col[wid[v] * 3 + c] / 255;
+  const g2 = new THREE.BufferGeometry();
+  g2.setAttribute('position', pos); g2.setAttribute('uv', uvA); g2.setAttribute('vcol', new THREE.BufferAttribute(vc, 3));
+  g2.setIndex(geo.getIndex());
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: 'attribute vec3 vcol; varying vec3 vC; void main(){ vC = vcol; gl_Position = vec4(uv*2.-1., 0., 1.); }',
+    fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }',
+    side: THREE.DoubleSide, depthTest: false,
+  });
+  const sc = new THREE.Scene(); const mm = new THREE.Mesh(g2, mat); mm.frustumCulled = false; sc.add(mm);
+  const rt = new THREE.WebGLRenderTarget(w, h);
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, new THREE.Camera());
+  const fp = new Uint8Array(w * h * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, fp);
+  renderer.setRenderTarget(null);
+  let filled = 0;
+  for (let i = 0; i < w * h; i += 1) {
+    if (px[i * 4 + 3] > 0 || fp[i * 4 + 3] === 0) continue;
+    px[i * 4] = fp[i * 4]; px[i * 4 + 1] = fp[i * 4 + 1]; px[i * 4 + 2] = fp[i * 4 + 2]; px[i * 4 + 3] = 255; filled += 1;
+  }
+  window.__wypelnione = filled;
+}
+
 const bakeScene = new THREE.Scene();
 const dummyCam = new THREE.Camera();
 for (const { m, size } of bakeList) {
@@ -269,7 +353,8 @@ for (const { m, size } of bakeList) {
   let valid = 0;
   for (let i = 3; i < px.length; i += 4) if (px[i] > 0) valid += 1;
   (window.__stats = window.__stats || {})[m.name] = +(valid / (w * h)).toFixed(3);
-  dilateParts(px, w, h, labels);
+  meshFill(px, w, h);
+  dilate(px, w, h); // tło atlasu między wyspami UV (mipmapy)
   geo.deleteAttribute('part'); // tylko do wypalania, nie do pliku GLB
   const cv = document.createElement('canvas');
   cv.width = w;

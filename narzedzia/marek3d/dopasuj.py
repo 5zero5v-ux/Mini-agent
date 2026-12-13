@@ -64,6 +64,12 @@ PUNKTY = {
                 ((870, 300), (870, 260)), ((870, 760), (870, 740))],
     },
 }
+SLUCHAWKI = False  # słuchawki na szyi w teksturze (bryła poprawiona przez popraw_bryle.py ich nie ma)
+POPRAWIONA = (HERE / 'hy_pozycje_oryg.bin').exists()
+_t = (HERE / 'popraw_bryle.py').read_text()
+_g = {'np': np}
+exec(_t[_t.index('Y_MAPA = '):_t.index("if '1' in KROKI:")], _g)
+y_map = _g['y_map']
 OBSZAR = (450, 40, 1320, 920)  # x0, y0, x1, y1: brzeg obszaru zostaje na miejscu
 
 
@@ -72,6 +78,10 @@ def head_warp(k, h, w, zrodlo):
     x0, y0, x1, y1 = OBSZAR
     src = [p[0] for p in PUNKTY[zrodlo][k]]
     dst = [p[1] for p in PUNKTY[zrodlo][k]]
+    if POPRAWIONA:
+        # popraw_bryle.py przeciągnął głowę siatki w pionie: punkty siatki są teraz wyżej/niżej o Y_MAPA
+        R = B['reg'][k]
+        src = [(x, R['bot'] - y_map((R['bot'] - y) / R['s']) * R['s']) for x, y in src]
     for t in np.linspace(0, 1, 9):
         for q in ((x0 + t * (x1 - x0), y0), (x0 + t * (x1 - x0), y1), (x0, y0 + t * (y1 - y0)), (x1, y0 + t * (y1 - y0))):
             src.append(q)
@@ -162,7 +172,7 @@ for k in VIEWS:
     h, w = 2336, 1752
     shade, arm = render(k)
     def prepare(zrodlo):
-        hx, hy = head_warp(k, h, w, zrodlo)
+        hx, hy = head_warp(k, h, w, 'real' if zrodlo == 'sluch' else zrodlo)
         im, m, r0 = load(k, zrodlo)
         # 1. przesunięcie do układu bryly.json
         T = np.float32([[1, 0, R['c'] - r0['c']], [0, 1, R['bot'] - r0['bot']]])
@@ -186,9 +196,19 @@ for k in VIEWS:
     if n:
         sz = ndimage.sum(phones, lab, range(1, n + 1))
         phones = np.isin(lab, 1 + np.flatnonzero(sz > 3000))
-    soft = cv2.GaussianBlur(phones.astype(np.float32), (0, 0), 2)[..., None]
-    im = (im * (1 - soft) + ri * soft).astype(np.uint8)
-    m |= phones
+    if not POPRAWIONA and k in ('przod', 'tyl'):
+        # maska słuchawek dla popraw_bryle.py (wciąga je do szyi): różnica między widokiem ze słuchawkami na szyi (real_*)
+        # i na głowie (sluch_*) w pasie szyi; z boku pozy różnią się za bardzo, więc tylko przód i tył
+        si, _ = prepare('sluch')
+        dd = np.abs(cv2.GaussianBlur(ri, (0, 0), 3).astype(int) - cv2.GaussianBlur(si, (0, 0), 3).astype(int)).sum(2)
+        phones = rm & (dd > 90) & (rows > top + 560) & (rows < top + 860)
+        phones = ndimage.binary_opening(phones, iterations=3)
+        cv2.imwrite(str(OUT / f'sluchawki_{k}.png'),
+                    cv2.resize(ndimage.binary_dilation(phones, iterations=4).astype(np.uint8) * 255, (w // 2, h // 2)))
+    if SLUCHAWKI:
+        soft = cv2.GaussianBlur(phones.astype(np.float32), (0, 0), 2)[..., None]
+        im = (im * (1 - soft) + ri * soft).astype(np.uint8)
+        m |= phones
     # 3. ręce z boku
     if k in ('lewy', 'prawy'):
         skin = skin_mask(im, m)

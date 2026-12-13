@@ -16,16 +16,19 @@ Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobni
 
 Kształt to siatka z Miora 3D (`narzedzia/zrodla/miora/ksztalt.glb`), przygotowana przez `narzedzia/marek3d/hy_przygotuj.py`
 (dopasowanie do zdjęć, UV, szkielet i wagi). Kolory są wypalane ze zdjęć widoków postaci:
+0. `python3 narzedzia/marek3d/popraw_bryle.py` – poprawia siatkę: wydłuża głowę w pionie wg `Y_MAPA` (proporcje twarzy
+   jak na zdjęciach), usuwa bryłę słuchawek z szyi (gładka łata biharmoniczna) i wygładza twarz. Zawsze startuje
+   z `hy_pozycje_oryg.bin`/`hy_normalne_oryg.bin`, więc można go uruchamiać wielokrotnie (kroki: zmienna `KROKI`, domyślnie `123`).
 1. `python3 narzedzia/marek3d/dopasuj.py` – przesuwa piksele zdjęć tak, żeby leżały na odpowiednich miejscach siatki:
    twarz punktami charakterystycznymi (oczy, nos, usta, broda, uszy, linia włosów), ręce na widokach z boku wiersz po wierszu
    (tatuaż trafia na ramię, a nie na bok kamizelki). Wygląd ze stylizowanych widoków `styl_*` (jak na filmie z Gemini),
-   słuchawki na szyi z widoków `real_*`. Wynik w `narzedzia/marek3d/dopasowane/` (nie trafia do gita),
+   postać na razie bez słuchawek (`SLUCHAWKI = False`). Wynik w `narzedzia/marek3d/dopasowane/` (nie trafia do gita),
    razem z obrazami kontrolnymi `kontrola_*.jpg` (krawędzie zdjęcia na rzucie siatki).
    Punkty twarzy są w `PUNKTY` na początku skryptu – po zmianie zdjęć trzeba je odczytać na nowo.
 2. `GENERATOR=hy node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) wypala teksturę 4096×4096 z 4 widoków
    (`model_hy.js`) i zapisuje `model/marek.glb` z animacjami ze `szkielet_animacje.glb`. Każdy texel bierze kolor głównie
    z widoku, na który patrzy najbardziej (bez przenikania sąsiednich zdjęć); miejsca niewidoczne na zdjęciach (spód ramienia,
-   wnętrze ud) dostają kolor tej samej części ciała. Parametry w adresie strony (zmienna `PARAMS`):
+   wnętrze ud) dostają kolor rozlany po siatce tej samej części ciała (bez kanciastych plam w ruchu). Parametry w adresie strony (zmienna `PARAMS`):
    `ostrosc=6` (wykładnik wagi widoku), `zrodla=stare` (pierwotne widoki), `zblizenia=1` (realistyczne zbliżenia głowy).
 
 Starszy generator z brył (`model.js`, `tekstury.py`) zostaje w katalogu dla porównania.
