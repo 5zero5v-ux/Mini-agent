@@ -14,6 +14,15 @@ Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobni
 
 ## Jak powstał model Marka
 
+Obecna postać (`model/marek.glb`) pochodzi z gotowej, oteksturowanej bryły z generatora 3D (`postac.glb`, plik źródłowy 47 MB
+nie jest w gicie: wrzuć go do `narzedzia/zrodla/postac/postac.glb`):
+1. `python3 narzedzia/marek3d/postac_przygotuj.py` – zmniejsza siatkę (ok. 1 mln → 100 tys. trójkątów), robi nowe UV
+   i przenosi na nie teksturę z pełnej siatki, poprawia kolory brody, włosów i nosa, ustawia bryłę w układzie szkieletu
+   i przenosi wagi kości z siatki hy. Wynik: `pc_*.bin`, `pc_tekstura.jpg`. Wymaga `pip install trimesh pymeshlab xatlas`.
+2. `GENERATOR=pc node narzedzia/marek3d/generuj.js` – składa `model/marek.glb` (`model_pc.js`) z animacjami.
+
+Wcześniejszy sposób (bryła z Miora i kolory wypalane ze zdjęć) zostaje poniżej i działa z `GENERATOR=hy`.
+
 Kształt to siatka z Miora 3D (`narzedzia/zrodla/miora/ksztalt.glb`), przygotowana przez `narzedzia/marek3d/hy_przygotuj.py`
 (dopasowanie do zdjęć, UV, szkielet i wagi). Kolory są wypalane ze zdjęć widoków postaci:
 0. `python3 narzedzia/marek3d/popraw_bryle.py` – poprawia siatkę: wydłuża głowę w pionie wg `Y_MAPA` (proporcje twarzy

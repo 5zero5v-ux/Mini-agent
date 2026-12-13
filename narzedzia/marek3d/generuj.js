@@ -16,7 +16,7 @@ const TYPES = { js: 'text/javascript', html: 'text/html', json: 'application/jso
     if (!fs.existsSync(p)) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ status: 200, body: fs.readFileSync(p), contentType: TYPES[p.split('.').pop()] || 'application/octet-stream' });
   });
-  await page.goto(`http://gen.local/narzedzia/marek3d/generuj${process.env.GENERATOR === 'hy' ? '_hy' : ''}.html${process.env.PARAMS ? '?' + process.env.PARAMS : ''}`);
+  await page.goto(`http://gen.local/narzedzia/marek3d/generuj${process.env.GENERATOR ? '_' + process.env.GENERATOR : ''}.html${process.env.PARAMS ? '?' + process.env.PARAMS : ''}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
   console.log('pokrycie tekstur:', JSON.stringify(await page.evaluate(() => window.__stats)));
   if (process.env.DEBUG) {
