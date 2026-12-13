@@ -14,13 +14,21 @@ Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobni
 
 ## Jak powstał model Marka
 
-Generator w `narzedzia/marek3d/`:
-1. `python3 narzedzia/marek3d/tekstury.py` – z `figura_poprawiona.jpg` robi teksturę głowy (`glowa.jpg`), tusz tatuażu
-   (`tatuaz.png`) i profil kształtu głowy (`profil.json`). Kształt głowy odtwarza sylwetkę z grafiki, przód tekstury
-   to rzut grafiki, boki i tył są dociągnięte z krawędzi.
-2. `node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) buduje w three.js bryły, węzły szkieletu
-   i animacje (`model.js`), zapisuje `model/marek.glb`.
-Proporcje, kolory i ruchy zmienia się w `model.js`.
+Kształt to siatka z Miora 3D (`narzedzia/zrodla/miora/ksztalt.glb`), przygotowana przez `narzedzia/marek3d/hy_przygotuj.py`
+(dopasowanie do zdjęć, UV, szkielet i wagi). Kolory są wypalane ze zdjęć widoków postaci:
+1. `python3 narzedzia/marek3d/dopasuj.py` – przesuwa piksele zdjęć tak, żeby leżały na odpowiednich miejscach siatki:
+   twarz punktami charakterystycznymi (oczy, nos, usta, broda, uszy, linia włosów), ręce na widokach z boku wiersz po wierszu
+   (tatuaż trafia na ramię, a nie na bok kamizelki). Wygląd ze stylizowanych widoków `styl_*` (jak na filmie z Gemini),
+   słuchawki na szyi z widoków `real_*`. Wynik w `narzedzia/marek3d/dopasowane/` (nie trafia do gita),
+   razem z obrazami kontrolnymi `kontrola_*.jpg` (krawędzie zdjęcia na rzucie siatki).
+   Punkty twarzy są w `PUNKTY` na początku skryptu – po zmianie zdjęć trzeba je odczytać na nowo.
+2. `GENERATOR=hy node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) wypala teksturę 4096×4096 z 4 widoków
+   (`model_hy.js`) i zapisuje `model/marek.glb` z animacjami ze `szkielet_animacje.glb`. Każdy texel bierze kolor głównie
+   z widoku, na który patrzy najbardziej (bez przenikania sąsiednich zdjęć); miejsca niewidoczne na zdjęciach (spód ramienia,
+   wnętrze ud) dostają kolor tej samej części ciała. Parametry w adresie strony (zmienna `PARAMS`):
+   `ostrosc=6` (wykładnik wagi widoku), `zrodla=stare` (pierwotne widoki), `zblizenia=1` (realistyczne zbliżenia głowy).
+
+Starszy generator z brył (`model.js`, `tekstury.py`) zostaje w katalogu dla porównania.
 
 ## Inny model 3D (np. z Tripo3D)
 
