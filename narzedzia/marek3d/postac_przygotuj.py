@@ -70,15 +70,34 @@ l2 = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
 bc = np.clip(np.stack([1 - l1 - l2, l1, l2], 1), 0, 1)
 bc /= bc.sum(1, keepdims=True)
 X = (P[I[t]] * bc[..., None]).sum(1)
+# oczy większe jak na zdjęciach (ok. 1,35×): texele przy oku biorą kolor z punktu bliżej środka oka.
+# Środki oczu w jednostkach szkieletu (jak siatka hy), przeliczone na układ tej bryły.
+_H = np.fromfile(HERE / 'hy_pozycje_oryg.bin', np.float32).reshape(-1, 3)
+_s = (_H[:, 1].max() - _H[:, 1].min()) / (P[:, 1].max() - P[:, 1].min())
+_ch, _cp = (_H.min(0) + _H.max(0)) / 2, (P.min(0) + P.max(0)) / 2
+def do_bryly(q):
+    q = np.array(q, float)
+    return np.array([(q[0] - _ch[0]) / _s + _cp[0], (q[1] - _H[:, 1].min()) / _s + P[:, 1].min(), 0])
+OKO_POW = float(__import__('os').environ.get('OKO_POW', 1.0))  # przy twarzy ze zdjęcia niepotrzebne
+Xs = X.copy()
+for ex, ey in ((-90, 1712), (90, 1714)):
+    c = do_bryly((ex, ey))
+    blisko = (np.abs(X[:, 0] - c[0]) < 60 / _s) & (np.abs(X[:, 1] - c[1]) < 60 / _s)
+    c[2] = np.percentile(X[blisko, 2], 90) if blisko.any() else 0
+    dxy = np.hypot(X[:, 0] - c[0], (X[:, 1] - c[1]) * 1.25) * _s  # oko szersze niż wyższe
+    k = np.where(dxy < 30, OKO_POW, np.where(dxy < 50, 1 + (OKO_POW - 1) * (50 - dxy) / 20, 1))
+    front = X[:, 2] > c[2] - 40 / _s
+    k = np.where(front, k, 1)
+    Xs[:, :2] = np.where((k > 1)[:, None], c[:2] + (X[:, :2] - c[:2]) / k[:, None], Xs[:, :2])
 # najbliższy trójkąt oryginału: kandydaci po środkach trójkątów, potem rzut na płaszczyznę i współrzędne barycentryczne
 T0 = V0[F0]
 cen = T0.mean(1)
-_, cand = cKDTree(cen).query(X, k=6)
+_, cand = cKDTree(cen).query(Xs, k=6)
 best, bestd, bestb = np.zeros(len(X), np.int64), np.full(len(X), np.inf), np.zeros((len(X), 3))
 for k in range(cand.shape[1]):
     f = cand[:, k]
     A0, B0, C0 = T0[f, 0], T0[f, 1], T0[f, 2]
-    e0, e1, e2 = B0 - A0, C0 - A0, X - A0
+    e0, e1, e2 = B0 - A0, C0 - A0, Xs - A0
     d00, d01, d11 = (e0 * e0).sum(1), (e0 * e1).sum(1), (e1 * e1).sum(1)
     d20, d21 = (e2 * e0).sum(1), (e2 * e1).sum(1)
     dn = d00 * d11 - d01 * d01
@@ -88,7 +107,7 @@ for k in range(cand.shape[1]):
     bb = np.clip(np.stack([1 - w1 - w2, w1, w2], 1), 0, 1)
     bb /= bb.sum(1, keepdims=True)
     Q = (T0[f] * bb[..., None]).sum(1)
-    dd = np.linalg.norm(Q - X, axis=1)
+    dd = np.linalg.norm(Q - Xs, axis=1)
     better = dd < bestd
     best[better], bestd[better], bestb[better] = f[better], dd[better], bb[better]
 uvs = (UV0[F0[best]] * bestb[..., None]).sum(1)
@@ -120,6 +139,84 @@ sat[:] = np.where(w > 0, sat * (1 - w) + sk_s * 0.85 * w, sat)
 hsv[:, 0] = np.mod(h, 180)
 col = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8).reshape(-1, 1, 3), cv2.COLOR_HSV2BGR).reshape(-1, 3)
 print(f'kolory: włosy/broda {wlos.sum()} texeli, nos {np.round(nos, 3)}, skóra H={sk_h:.0f} S={sk_s:.0f}')
+# --- twarz ze zdjęcia wzoru (real_przod): rzut z przodu, dopasowany punktami (oczy, brwi, nos, usta, broda),
+#     z miękkim brzegiem; reszta głowy zostaje z tekstury modelu. Punkty: (x, y) w jednostkach szkieletu → piksel zdjęcia.
+TWARZ = [((-97, 1712), (785, 470)), ((92, 1712), (965, 470)), ((-100, 1765), (790, 420)), ((100, 1765), (960, 420)),
+         ((0, 1630), (875, 545)), ((0, 1595), (875, 580)), ((0, 1560), (875, 635)), ((-75, 1555), (790, 625)),
+         ((80, 1555), (960, 625)), ((0, 1445), (875, 790)), ((-210, 1700), (657, 470)), ((215, 1700), (1090, 470)),
+         ((0, 1850), (875, 320)), ((-150, 1830), (720, 340)), ((150, 1830), (1030, 340)),
+         ((-170, 1500), (700, 730)), ((170, 1500), (1050, 730)), ((-55, 1610), (815, 560)), ((55, 1610), (935, 560))]
+# Boki głowy: (z, y) w jednostkach szkieletu → piksel zdjęcia real_lewy / real_prawy (ucho, oko, nos, usta, broda, brew).
+BOK = [((-15, 1705), (965, 505), (785, 515)), ((-20, 1775), (965, 440), (785, 440)), ((20, 1650), (933, 565), (810, 590)),
+       ((250, 1715), (695, 475), (1050, 480)), ((357, 1625), (595, 565), (1155, 565)), ((290, 1570), (680, 640), (1065, 640)),
+       ((290, 1450), (640, 760), (1100, 760)), ((300, 1780), (630, 415), (1130, 430))]
+if __import__('os').environ.get('TWARZ', '1') == '1':
+    from scipy.interpolate import RBFInterpolator
+    tri_n = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]])
+    tri_n /= np.maximum(np.linalg.norm(tri_n, axis=1, keepdims=True), 1e-12)
+    # gładkie normalne wierzchołków (bez schodków na granicach trójkątów)
+    vn = np.zeros_like(P)
+    for a_i in range(3):
+        np.add.at(vn, I[:, a_i], tri_n)
+    qv = np.round(P * 1e5).astype(np.int64)
+    _, wv = np.unique(qv, axis=0, return_inverse=True)
+    wv = wv.ravel()
+    acc = np.zeros((wv.max() + 1, 3))
+    np.add.at(acc, wv, vn)
+    vn = acc[wv]
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    nrm = (vn[I[t]] * bc[..., None]).sum(1)
+    xs_h = (X[:, 0] - _cp[0]) * _s + _ch[0]
+    ys_h = (X[:, 1] - P[:, 1].min()) * _s + _H[:, 1].min()
+    zs_h = (X[:, 2] - _cp[2]) * _s + _ch[2]
+
+    def gladko(a, b, v):
+        u = np.clip((v - a) / (b - a), 0, 1)
+        return u * u * (3 - 2 * u)
+
+    def probka(nazwa, pts):
+        foto = cv2.imread(str(HERE.parent / 'zrodla' / 'widoki' / nazwa))
+        pts = pts.astype(np.float32)
+        pad = (-len(pts)) % 4096
+        fx = np.r_[pts[:, 0], np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+        fy = np.r_[pts[:, 1], np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+        return np.concatenate([cv2.remap(foto, fx[i:i + 4096], fy[i:i + 4096], cv2.INTER_LINEAR,
+                                         borderMode=cv2.BORDER_REPLICATE).reshape(-1, 3)
+                               for i in range(0, len(fx), 4096)])[:len(pts)].astype(np.float32)
+
+    obszar = gladko(1440, 1475, ys_h) * (1 - gladko(1820, 1885, ys_h))
+    gora = gladko(1790, 1820, ys_h)  # nad brwiami zdjęcie ma już włosy na skroniach: węższy pas
+    w_f = gladko(0.3, 0.7, nrm[:, 2]) * (1 - gladko(150 - 40 * gora, 195 - 50 * gora, np.abs(xs_h)))
+    w_l = gladko(0.55, 0.9, nrm[:, 0]) * gladko(-60, -20, zs_h)
+    w_r = gladko(0.55, 0.9, -nrm[:, 0]) * gladko(-60, -20, zs_h)
+    # brwi z boku: zdjęcie boczne kładło drugą brew na skroni – nad oczami boki tylko z tyłu twarzy
+    bok_brwi = 1 - gladko(1735, 1755, ys_h) * gladko(170, 220, zs_h)
+    w_l *= bok_brwi
+    w_r *= bok_brwi
+    suma = w_f + w_l + w_r
+    wt = np.clip(suma, 0, 1) * obszar
+    sel = wt > 0.001
+    fc = np.zeros((sel.sum(), 3), np.float32)
+    src = np.array([do_bryly(a)[:2] for a, _ in TWARZ])
+    tps = RBFInterpolator(src, np.array([b for _, b in TWARZ], float), kernel='thin_plate_spline', smoothing=0.5)
+    fc += w_f[sel, None] * probka('real_przod.jpg', tps(X[sel][:, :2]))
+    zy = np.array([(z, y) for (z, y), _, _ in BOK], float)
+    q = np.stack([zs_h[sel], ys_h[sel]], 1)
+    for k_, nazwa, ww in ((1, 'real_lewy.jpg', w_l), (2, 'real_prawy.jpg', w_r)):
+        tp = RBFInterpolator(zy, np.array([r[k_] for r in BOK], float), kernel='thin_plate_spline', smoothing=0.5)
+        m_ = ww[sel] > 0.001
+        part = np.zeros((sel.sum(), 3), np.float32)
+        part[m_] = probka(nazwa, tp(q[m_]))
+        fc += ww[sel, None] * part
+    fc /= np.maximum(suma[sel], 1e-6)[:, None]
+    # jasność i barwa zdjęć dopasowane do tekstury w pasie przejścia (bez widocznej granicy)
+    ring = (wt[sel] > 0.05) & (wt[sel] < 0.6)
+    gain = col[sel][ring].astype(np.float32).mean(0) / np.maximum(fc[ring].mean(0), 1)
+    fc = np.clip(fc * (1 + (gain - 1) * 0.7), 0, 255)
+    ws = wt[sel][:, None]
+    col = col.copy()
+    col[sel] = np.clip(col[sel] * (1 - ws) + fc * ws, 0, 255).astype(np.uint8)
+    print(f'głowa ze zdjęć: {sel.sum()} texeli, korekta barwy {np.round(gain, 2)}')
 out = np.zeros((R, R, 3), np.uint8)
 out[ys, xs] = col
 known = ids >= 0
