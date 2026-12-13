@@ -52,6 +52,78 @@ I = I.astype(np.uint32)
 UV = UV.astype(np.float32)
 print(f'siatka: {len(F0)} → {len(I)} trójkątów, {len(P)} wierzchołków')
 
+# --- układ szkieletu: ta sama wysokość, środek w X i Z jak siatka hy (przód = +Z)
+D = json.loads((HERE / 'hy_dane.json').read_text())
+H = np.fromfile(HERE / 'hy_pozycje_oryg.bin', np.float32).reshape(-1, 3)
+HK = np.fromfile(HERE / 'hy_kosci.bin', np.uint16).reshape(-1, 4)
+HWg = np.fromfile(HERE / 'hy_wagi.bin', np.float32).reshape(-1, 4)
+s = (H[:, 1].max() - H[:, 1].min()) / (P[:, 1].max() - P[:, 1].min())
+ch, cp = (H.min(0) + H.max(0)) / 2, (P.min(0) + P.max(0)) / 2
+A = (P - cp) * s
+A[:, 1] += H[:, 1].min() - A[:, 1].min()
+A[:, 0] += ch[0]
+A[:, 2] += ch[2]
+
+# --- kółko w lewym uchu spłaszczone do małego krążka przy płatku (tunel); kolor daje tekstura
+# (kółko przechodzi przez płatek: część przed płatkiem x > 221, część za nim x < 200; płatek ma x ok. 205–220)
+elip = ((A[:, 2] - 24) / 27) ** 2 + ((A[:, 1] - 1648) / 31) ** 2 < 1
+kolko = elip & ((A[:, 0] > 221) | ((A[:, 0] > 175) & (A[:, 0] < 200)))
+# trójkąty łączące kółko z płatkiem też znikają (inaczej zostaje czarna „kokardka”); dziurę zakrywa krążek tunelu
+kolko_tri = np.zeros(len(I), bool)
+if kolko.any():
+    # kółko dociśnięte do powierzchni płatka (najbliższy wierzchołek płatka): bez dziury i bez wystającej obręczy;
+    # tunel to czarny krążek na teksturze, reszta dawnego kółka dostaje kolor skóry
+    platek = ~kolko & (np.hypot(A[:, 2] - 24, A[:, 1] - 1648) < 45) & (A[:, 0] > 200) & (A[:, 0] < 222)
+    _, jn = cKDTree(A[platek]).query(A[kolko])
+    A[kolko] = A[platek][jn] - [1.5, 0, 0]  # tuż pod powierzchnią płatka
+    kolko_tri = kolko[I].any(1)
+    print(f'kółko w uchu: {kolko.sum()} wierzchołków')
+
+
+# --- bez słuchawek (decyzja użytkownika): szyja i górna część piersi dociągnięte do siatki hy, z której słuchawki
+#     usunął popraw_bryle.py (tylko punkty wystające na zewnątrz – słuchawki leżą na kamizelce); kolor tych miejsc
+#     z tekstury modelu hy (hy_tekstura.jpg, wypalona ze zdjęć bez słuchawek)
+BEZ_SLUCHAWEK = __import__('os').environ.get('SLUCHAWKI', '0') != '1'
+w_sl = np.zeros(len(A))
+if BEZ_SLUCHAWEK:
+    import trimesh as _tm
+    HP = np.fromfile(HERE / 'hy_pozycje.bin', np.float32).reshape(-1, 3)
+    HI = np.fromfile(HERE / 'hy_indeksy.bin', np.uint32).reshape(-1, 3)
+    HUV = np.fromfile(HERE / 'hy_uv.bin', np.float32).reshape(-1, 2)
+    hm = _tm.Trimesh(HP, HI, process=False)
+    gor = np.where(A[:, 2] < 30, 1545, 1460)  # z tyłu pałąk sięga wyżej (nad kołnierz); z przodu broda zostaje
+    pas = (A[:, 1] > 1270) & (A[:, 1] < gor) & (np.abs(A[:, 0]) < 235)
+    cp_, dist_, fid_ = _tm.proximity.closest_point(hm, A[pas])
+    na_zewn = ((A[pas] - cp_) * hm.face_normals[fid_]).sum(1) > 0
+    def _g(a, b, v):
+        u = np.clip((v - a) / (b - a), 0, 1)
+        return u * u * (3 - 2 * u)
+    y_, x_ = A[pas, 1], np.abs(A[pas, 0])
+    w_ = _g(1270, 1300, y_) * (1 - _g(gor[pas] - 30, gor[pas], y_)) * (1 - _g(205, 235, x_)) * na_zewn * _g(3, 8, dist_)
+    # wygładzenie wag po siatce (bez ostrych krawędzi)
+    w_sl[np.flatnonzero(pas)] = w_
+    qq = np.round(A * 10).astype(np.int64)
+    _, wid_ = np.unique(qq, axis=0, return_inverse=True)
+    wid_ = wid_.ravel()
+    e_ = wid_[np.r_[I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]]
+    nw_ = wid_.max() + 1
+    Adj_ = sparse.coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])),
+                             shape=(nw_, nw_)).tocsr()
+    Adj_.data[:] = 1
+    L_ = sparse.diags(1 / np.maximum(np.asarray(Adj_.sum(1)).ravel(), 1)) @ Adj_
+    ww_ = np.zeros(nw_)
+    np.maximum.at(ww_, wid_, w_sl)
+    for _ in range(3):
+        ww_ = np.maximum(ww_, L_ @ ww_)
+    for _ in range(4):
+        ww_ = 0.5 * ww_ + 0.5 * (L_ @ ww_)
+    w_sl = ww_[wid_] * pas
+    cel = A.copy()
+    cel[pas] = cp_
+    A = A + w_sl[:, None] * (cel - A)
+    print(f'słuchawki: {int((w_sl > 0.5).sum())} wierzchołków dociągniętych do szyi/kamizelki')
+
+
 R = int(__import__('os').environ.get('TEKSTURA', 4096))
 ids = np.full((R, R), -1, np.int32)
 tuv = UV[I] * [R, R]
@@ -217,6 +289,41 @@ if __import__('os').environ.get('TWARZ', '1') == '1':
     col = col.copy()
     col[sel] = np.clip(col[sel] * (1 - ws) + fc * ws, 0, 255).astype(np.uint8)
     print(f'głowa ze zdjęć: {sel.sum()} texeli, korekta barwy {np.round(gain, 2)}')
+    # czarny tunel w lewym uchu (jak na zdjęciach) zamiast kółka: czarny krążek na płatku ucha
+    TUNEL = (24.0, 1648.0)  # (z, y) środka, lewe ucho = +X
+    d_t = np.hypot(zs_h - TUNEL[0], ys_h - TUNEL[1])
+    w_t = (1 - gladko(9, 11, d_t)) * gladko(190, 200, xs_h)
+    # dawne kółko poza krążkiem: kolor skóry płatka (mediana sąsiednich texeli)
+    st = kolko_tri[t]
+    ok_s = (d_t < 30) & (d_t > 14) & ~kolko_tri[t] & (xs_h > 195)
+    if st.any() and ok_s.any():
+        col = col.copy()
+        col[st] = np.median(col[ok_s], 0).astype(np.uint8)
+    col = np.clip(col * (1 - w_t[:, None]) + np.array([18, 18, 20]) * w_t[:, None], 0, 255).astype(np.uint8)
+if BEZ_SLUCHAWEK and (w_sl > 0).any():
+    # kolor miejsc po słuchawkach z tekstury modelu hy (wypalonej ze zdjęć bez słuchawek): kołnierz, kark, kamizelka
+    w_tx = (w_sl[I[t]] * bc).sum(1)
+    sel_s = w_tx > 0.01
+    XA = (A[I[t[sel_s]]] * bc[sel_s][..., None]).sum(1)
+    cps = np.zeros_like(XA)
+    fids = np.zeros(len(XA), np.int64)
+    for i0 in range(0, len(XA), 20000):  # partiami: closest_point zużywa dużo pamięci
+        cps[i0:i0 + 20000], _, fids[i0:i0 + 20000] = _tm.proximity.closest_point(hm, XA[i0:i0 + 20000])
+    bcs = np.clip(_tm.triangles.points_to_barycentric(HP[HI[fids]], cps), 0, 1)
+    uvh = (HUV[HI[fids]] * (bcs / bcs.sum(1, keepdims=True))[..., None]).sum(1)
+    ht = cv2.imread(str(HERE / 'hy_tekstura.jpg'))
+    hx = (uvh[:, 0] * ht.shape[1] - 0.5).astype(np.float32)
+    hy_ = (uvh[:, 1] * ht.shape[0] - 0.5).astype(np.float32)  # UV hy: v w dół obrazu (bez odwracania)
+    pad = (-len(hx)) % 4096
+    hxp = np.r_[hx, np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+    hyp = np.r_[hy_, np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+    hc = np.concatenate([cv2.remap(ht, hxp[i:i + 4096], hyp[i:i + 4096], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                         .reshape(-1, 3) for i in range(0, len(hxp), 4096)])[:len(hx)].astype(np.float32)
+    ww = np.clip(w_tx[sel_s] * 1.6, 0, 1)[:, None]
+    col = col.copy()
+    col[sel_s] = np.clip(col[sel_s] * (1 - ww) + hc * ww, 0, 255).astype(np.uint8)
+    czern = hc.mean(0).round()
+    print(f'słuchawki: {sel_s.sum()} texeli z tekstury hy (średnio {czern})')
 out = np.zeros((R, R, 3), np.uint8)
 out[ys, xs] = col
 known = ids >= 0
@@ -228,18 +335,6 @@ for _ in range(24):  # margines wokół wysp UV (bez czarnych szwów przy filtro
     known = kd
 cv2.imwrite(str(HERE / 'pc_tekstura.jpg'), out, [cv2.IMWRITE_JPEG_QUALITY, 90])
 print(f'tekstura {R}x{R}: odległość do oryginału mediana {np.median(bestd):.5f}, 99% {np.percentile(bestd, 99):.5f}')
-
-# --- układ szkieletu: ta sama wysokość, środek w X i Z jak siatka hy (przód = +Z)
-D = json.loads((HERE / 'hy_dane.json').read_text())
-H = np.fromfile(HERE / 'hy_pozycje_oryg.bin', np.float32).reshape(-1, 3)
-HK = np.fromfile(HERE / 'hy_kosci.bin', np.uint16).reshape(-1, 4)
-HWg = np.fromfile(HERE / 'hy_wagi.bin', np.float32).reshape(-1, 4)
-s = (H[:, 1].max() - H[:, 1].min()) / (P[:, 1].max() - P[:, 1].min())
-ch, cp = (H.min(0) + H.max(0)) / 2, (P.min(0) + P.max(0)) / 2
-A = (P - cp) * s
-A[:, 1] += H[:, 1].min() - A[:, 1].min()
-A[:, 0] += ch[0]
-A[:, 2] += ch[2]
 
 # --- wagi: pełna macierz wierzchołek × kość z siatki hy, najbliższe 8 punktów, potem wygładzenie po siatce
 NB = len(D['kosci'])
