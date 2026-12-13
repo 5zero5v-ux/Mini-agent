@@ -1,7 +1,10 @@
-# Mini-Marek: awatar na pulpit
+# Mini-Agent: awatar na pulpit
+
+> Od wersji 0.7.0 aplikacja nazywa się **Mini-Agent** (wcześniej Mini-Marek). Instalator usuwa starą wersję,
+> a przy pierwszym starcie aplikacja przenosi ustawienia, muzykę, model i logowania z `%APPDATA%\Mini-Marek`.
 
 Postać 3D (model GLB/FBX ze szkieletem i animacjami) chodzi po dolnej krawędzi ekranu i buja się na boki. Opiera się o krawędź monitora i robi salta.
-Gdy w komputerze gra muzyka, tańczy w jej rytm. Po kliknięciu otwiera się dymek czatu, w którym odpowiada model AI jako „Mini-Marek”.
+Gdy w komputerze gra muzyka, tańczy w jej rytm. Po kliknięciu otwiera się dymek czatu, w którym odpowiada model AI jako „Mini-Agent”.
 
 Domyślny model to `model/marek.glb`: figurka art toy z twarzą, brodą i tatuażem z grafiki z Gemini,
 w koszuli bez rękawów z szelkami, pasie z ćwiekami, przetartych jeansach i glanach, ze słuchawkami na szyi.
@@ -35,14 +38,14 @@ Brakujące ruchy (bujanie, salto, podskoki do rytmu) program robi sam.
 
 ## Instalacja z pliku exe (Windows)
 
-1. Uruchom `Mini-Marek-Setup-0.6.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
+1. Uruchom `Mini-Agent-Setup-0.7.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
    „Więcej informacji” → „Uruchom mimo to”.
 2. Instalacja idzie na konto użytkownika, bez uprawnień administratora; tworzy skrót na pulpicie i w menu Start.
-3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Marek` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).
+3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Agent` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).
    Po zmianie `config.json` wybierz „Uruchom ponownie (wczytaj ustawienia)”.
 4. W menu w zasobniku jest też „Uruchamiaj razem z Windows”.
 
-5. Odinstalowanie: Ustawienia → Aplikacje → Mini-Marek. Folder `%APPDATA%\Mini-Marek` zostaje (usuń ręcznie, jeśli chcesz).
+5. Odinstalowanie: Ustawienia → Aplikacje → Mini-Agent. Folder `%APPDATA%\Mini-Agent` zostaje (usuń ręcznie, jeśli chcesz).
 
 Budowanie instalatora (Linux, bez Wine): `build/zbuduj-instalator.sh`, wynik w `dist/`.
 electron-builder pakuje aplikację, a instalator składa `makensis` ze skryptu `build/instalator.nsi`.
@@ -50,24 +53,29 @@ Ikonę i opis pliku .exe ustawia `build/ikona-exe.js` (biblioteka resedit).
 
 ## Instalacja na Macu
 
-Dwie paczki w `pobierz/`: `Mini-Marek-0.6.0-mac-arm64.tar.xz` (Apple Silicon: M1, M2, M3, M4) i
-`Mini-Marek-0.6.0-mac-x64.tar.xz` (starsze Maki z procesorem Intel; który masz: menu  → Ten Mac → Układ/Procesor).
+Dwie paczki w `pobierz/`: `Mini-Agent-0.7.0-mac-arm64.tar.xz` (Apple Silicon: M1, M2, M3, M4) i
+`Mini-Agent-0.7.0-mac-x64.tar.xz` (starsze Maki z procesorem Intel; który masz: menu  → Ten Mac → Układ/Procesor).
 Aplikacja nie jest podpisana kontem Apple Developer (tylko podpis ad hoc), więc najprościej zainstalować ją w Terminalu:
 
 ```bash
-tar -xJf ~/Downloads/Mini-Marek-0.6.0-mac-arm64.tar.xz -C /Applications
-xattr -dr com.apple.quarantine /Applications/Mini-Marek.app
-open /Applications/Mini-Marek.app
+tar -xJf ~/Downloads/Mini-Agent-0.7.0-mac-arm64.tar.xz -C /Applications
+xattr -dr com.apple.quarantine /Applications/Mini-Agent.app
+open /Applications/Mini-Agent.app
 ```
 
-Mini-Marek nie ma ikony w Docku – jego ikonka jest na pasku menu u góry ekranu (i pod prawym przyciskiem na postaci).
+Mini-Agent nie ma ikony w Docku – jego ikonka jest na pasku menu u góry ekranu (i pod prawym przyciskiem na postaci).
 Taniec do dźwięku z komputera wymaga zgody na nagrywanie ekranu i dźwięku (Ustawienia systemowe → Prywatność).
-Zamykanie: menu → „Zamknij Mini-Marka” albo ⌘⌥Q. Ustawienia: `~/Library/Application Support/Mini-Marek`.
+Zamykanie: menu → „Zamknij Mini-Agenta” albo ⌘⌥Q. Ustawienia: `~/Library/Application Support/Mini-Agent`.
 
 Budowanie (Linux): `build/zbuduj-mac.sh` – electron-builder pakuje .app, `rcodesign` podpisuje ad hoc, wynik to tar.xz
 (zip byłby większy niż limit 100 MB na plik w GitHubie). Nietestowane na prawdziwym Macu.
 
 ## Połączone aplikacje
+
+Gmail, Kalendarz Google i inne usługi Google otwierają się w zwykłej przeglądarce: Google blokuje logowanie w oknach
+wbudowanych w aplikacje („Ta przeglądarka lub aplikacja może nie być bezpieczna”). Gdy dowolna strona w Mini-Agencie
+przekieruje do logowania Google (np. „Zaloguj przez Google” w ChatGPT albo YouTube Music), Mini-Agent zamyka swoje okno
+i otwiera tę stronę w przeglądarce – na stałe dla tej aplikacji.
 
 Menu (kliknięcie w postać) → sekcja „Aplikacje” → „+ Połącz…” otwiera okno **Połącz aplikacje**:
 - **Dodaj z listy**: WhatsApp, Messenger, Telegram, Signal, Discord, Slack, Microsoft Teams, Outlook, Gmail,
@@ -78,7 +86,7 @@ Menu (kliknięcie w postać) → sekcja „Aplikacje” → „+ Połącz…” 
   kliknięcie w nazwę pozwala ją zmienić.
 
 Strony otwierają się w osobnych oknach z zapamiętanym logowaniem (każda aplikacja ma swoją sesję). Zamknięcie okna je
-chowa. Gdy strona ma włączone „w tle”, po starcie Mini-Marka ładuje się ukryta; nowa wiadomość = Mini-Marek macha
+chowa. Gdy strona ma włączone „w tle”, po starcie Mini-Agenta ładuje się ukryta; nowa wiadomość = Mini-Agent macha
 i mówi, ile jest nieprzeczytanych (liczba z tytułu strony, np. „(3) WhatsApp”). Signal i Spotify nie mają wersji
 webowej z czatem/odtwarzaniem – otwierają się jako aplikacje. Logowanie Google bywa blokowane w aplikacjach innych niż
 przeglądarka – wtedy Gmail/Kalendarz lepiej dodać jako program (skrót do Chrome) albo używać w przeglądarce.
@@ -92,15 +100,15 @@ pole na link, zapisane playlisty (▶ gra, ✕ usuwa z listy), kafelki serwisów
 Każdy może podpiąć swoją playlistę: skopiuj link (SoundCloud, YouTube, Mixcloud…) i wybierz w menu
 „Wklej link do playlisty (ze schowka)” albo po prostu wklej link w czacie. Link zapisuje się w `config.json`
 (`playlista.url`). „Graj moją playlistę” / „Zatrzymaj playlistę” w menu; „Pokaż odtwarzacz” otwiera okno odtwarzacza
-(następny utwór, głośność). Gdy playlista gra, Mini-Marek tańczy (rytm z metronomu `bpm`, a na Windowsie z nasłuchu dźwięku).
+(następny utwór, głośność). Gdy playlista gra, Mini-Agent tańczy (rytm z metronomu `bpm`, a na Windowsie z nasłuchu dźwięku).
 Domyślnie wpisana jest playlista Marka „tech” z SoundCloud.
 
 Obsługiwane serwisy (menu → „Muzyka z serwisu” albo link do playlisty):
-- w oknie Mini-Marka: **SoundCloud** (odtwarzacz widżet), **YouTube Music** (pełna strona, można się zalogować; link
+- w oknie Mini-Agenta: **SoundCloud** (odtwarzacz widżet), **YouTube Music** (pełna strona, można się zalogować; link
   do playlisty od razu gra), **YouTube**, **Mixcloud**, **Bandcamp** i inne strony z muzyką. Logowanie zostaje zapamiętane;
 - w swojej aplikacji albo przeglądarce: **Spotify** (link otwiera aplikację Spotify, jeśli jest zainstalowana),
   **Apple Music**, **Tidal**, **Deezer**, **Amazon Music**. Te serwisy chronią nagrania zabezpieczeniem DRM, którego
-  Electron bez dodatkowej licencji nie odtworzy. Mini-Marek tańczy do nich, gdy włączone jest
+  Electron bez dodatkowej licencji nie odtworzy. Mini-Agent tańczy do nich, gdy włączone jest
   „Tańcz, gdy w komputerze gra muzyka”.
 
 ## Uruchomienie z kodu (Mac – sprawdzone na macOS 14, Apple Silicon)
@@ -120,7 +128,7 @@ npm install
 npm start
 ```
 
-- Karta Terminala z `npm start` musi zostać otwarta, dopóki Mini-Marek ma działać.
+- Karta Terminala z `npm start` musi zostać otwarta, dopóki Mini-Agent ma działać.
 - Druga kopia się nie uruchomi – pierwsza powie dymkiem „Już działam!”.
 - Jeśli `npm install` nie pobierze Electrona, uruchom `node node_modules/electron/install.js` i jeszcze raz `npm start`.
 - Klucz API najlepiej wpisać w menu → „Klucze i linki” (albo w kreatorze przy pierwszym starcie).
@@ -144,16 +152,18 @@ npm install
 npm start
 ```
 
-Ikona Mini-Marka pojawia się w zasobniku obok zegara. Menu pod prawym przyciskiem: pogadaj, fikołek, taniec z metronomem, muzyka z folderu, taniec do dźwięku z komputera, schowaj, zamknij.
+Ikona Mini-Agenta pojawia się w zasobniku obok zegara. Menu pod prawym przyciskiem: pogadaj, fikołek, taniec z metronomem, muzyka z folderu, taniec do dźwięku z komputera, schowaj, zamknij.
 
 ## Obsługa
 
+Chowanie: Mini-Agent wyjmuje telefon, klika, obok otwiera się czarna dziura i do niej wskakuje. Pojawianie się (start, „Schowaj / pokaż” w zasobniku): w powietrzu otwiera się dziura i z niej wypada.
+
 | Akcja | Efekt |
 |---|---|
-| kliknięcie w postać | otwiera menu w dymku: Pogadaj, Muzyka, Komunikatory (z licznikiem wiadomości), Tańcz, Fikołek, Gwiazda (sam też je robi od czasu do czasu), taniec do muzyki z komputera, Model 3D, Folder ustawień, Uruchom ponownie, Więcej opcji, Schowaj, Zamknij (Esc zamyka menu) |
+| kliknięcie w postać | otwiera menu w dymku: Pogadaj, Muzyka, Komunikatory (z licznikiem wiadomości), Tańcz, Fikołek, Gwiazda (sam też je robi od czasu do czasu), Odpocznij (siada po turecku i medytuje – „Wstań” kończy), Oprzyj się o krawędź (idzie do brzegu ekranu i opiera się z założonymi rękami), taniec do muzyki z komputera, Model 3D, Folder ustawień, Uruchom ponownie, Więcej opcji, Schowaj, Zamknij (Esc zamyka menu) |
 | przeciągnięcie | przenosisz postać, po puszczeniu spada na pasek zadań |
 | dwuklik | salto |
-| prawy przycisk na postaci | menu (to samo co w zasobniku): wybór rozmówcy czatu, **Zamknij Mini-Marka** |
+| prawy przycisk na postaci | menu (to samo co w zasobniku): wybór rozmówcy czatu, **Zamknij Mini-Agenta** |
 | Ctrl+Alt+Q | zamyka aplikację (gdy ikona w zasobniku jest schowana pod „^”) |
 | muzyka w komputerze (Windows) | po ok. sekundzie zaczyna tańczyć w rytm, po ciszy wraca do chodzenia |
 
@@ -172,7 +182,7 @@ Przy pierwszym uruchomieniu otwiera się kreator (później: kliknij w postać �
    Przy każdym: podpowiedź, co ustawić po stronie serwera, „Sprawdź połączenie” i „Gdzie wziąć klucz ↗”.
 2. **Aplikacje** – podłączanie z listy i logowanie: „Zaloguj” otwiera okno aplikacji (np. kod QR WhatsAppa),
    logowanie zostaje zapamiętane; „w tle” = pilnowanie wiadomości. Hasła wpisuje się na stronach logowania –
-   Mini-Marek ich nie widzi ani nie zapisuje.
+   Mini-Agent ich nie widzi ani nie zapisuje.
 3. **Muzyka** – link do playlisty.
 
 ## Klucze i linki (bez edycji plików)
@@ -195,7 +205,7 @@ Pole klucza nie pokazuje zapisanej wartości; „Usuń” kasuje klucz.
     Czat rozmawia z agentem, więc Hermes ma swoje narzędzia, pamięć i umiejętności. Odpowiedź może trwać kilka minut
     (`limitCzasuSek: 600`). Po stronie Hermesa trzeba włączyć serwer API – w `~/.hermes/.env`:
     `API_SERVER_KEY=<losowy, min. 16 znaków>` (sam klucz włącza serwer) i `API_SERVER_HOST=0.0.0.0`, potem restart bramki
-    (`hermes gateway restart`). Ten sam klucz wpisz w `apiKey` w `%APPDATA%\Mini-Marek\config.json`
+    (`hermes gateway restart`). Ten sam klucz wpisz w `apiKey` w `%APPDATA%\Mini-Agent\config.json`
     albo w zmiennej `HERMES_API_KEY`. Port 8642 tylko w tailnecie, nigdy do internetu.
   - `ollama`: `http://ollama-104:11434/v1`, model `gpt-oss:20b` (LXC 104 przez Tailscale). Komputer musi być w tailnecie.
     Przy ok. 7 tok/s odpowiedź trwa kilkanaście–kilkadziesiąt sekund.
@@ -205,7 +215,7 @@ Pole klucza nie pokazuje zapisanej wartości; „Usuń” kasuje klucz.
   obrotu w stopniach, gdy model stoi tyłem lub bokiem, `bpmTanca` – tempo, w którym nagrano animację tańca (do dopasowania
   do muzyki), `predkoscChodu` – prędkość, do której pasuje animacja chodu, `ekspozycja` – jasność,
   `saltoProceduralne` – `false`, gdy model ma własną animację salta.
-- `persona.md` – kim jest Mini-Marek i czego nie mówi (bez danych prywatnych, bez obietnic w imieniu Marka).
+- `persona.md` – kim jest Mini-Agent i czego nie mówi (bez danych prywatnych, bez obietnic w imieniu Marka).
 
 ## Jak to jest zrobione
 

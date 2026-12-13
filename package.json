@@ -1,8 +1,8 @@
 {
   "name": "awatar-pulpit",
-  "productName": "Mini-Marek",
-  "version": "0.6.0",
-  "description": "Mini-Marek: awatar, który chodzi po pulpicie, tańczy do techno i rozmawia po kliknięciu",
+  "productName": "Mini-Agent",
+  "version": "0.7.0",
+  "description": "Mini-Agent: awatar, który chodzi po pulpicie, tańczy do techno i rozmawia po kliknięciu",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -16,10 +16,10 @@
     "resedit": "^3.1.1",
     "three": "^0.187.0"
   },
-  "author": "Mini-Marek",
+  "author": "Mini-Agent",
   "build": {
     "appId": "local.minimarek.awatar",
-    "productName": "Mini-Marek",
+    "productName": "Mini-Agent",
     "directories": {
       "output": "dist"
     },
@@ -64,11 +64,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Mini-Marek",
+      "shortcutName": "Mini-Agent",
       "runAfterFinish": true,
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
-      "artifactName": "Mini-Marek-Setup-${version}.exe",
+      "artifactName": "Mini-Agent-Setup-${version}.exe",
       "language": "1045"
     },
     "linux": {
@@ -90,11 +90,11 @@
       "icon": "assets/icon-512.png",
       "category": "public.app-category.entertainment",
       "identity": null,
-      "artifactName": "Mini-Marek-${version}-mac-${arch}.${ext}",
+      "artifactName": "Mini-Agent-${version}-mac-${arch}.${ext}",
       "extendInfo": {
         "LSUIElement": true,
-        "NSAudioCaptureUsageDescription": "Mini-Marek słucha muzyki grającej w komputerze, żeby tańczyć w rytm.",
-        "NSScreenCaptureUsageDescription": "Mini-Marek słucha muzyki grającej w komputerze, żeby tańczyć w rytm."
+        "NSAudioCaptureUsageDescription": "Mini-Agent słucha muzyki grającej w komputerze, żeby tańczyć w rytm.",
+        "NSScreenCaptureUsageDescription": "Mini-Agent słucha muzyki grającej w komputerze, żeby tańczyć w rytm."
       }
     }
   }

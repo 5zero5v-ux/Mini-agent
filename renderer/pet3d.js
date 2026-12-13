@@ -1,4 +1,4 @@
-// Mini-Marek 3D: model ze szkieletem i animacjami (GLB/GLTF/FBX), ruch po pulpicie, taniec w rytm, czat.
+// Mini-Agent 3D: model ze szkieletem i animacjami (GLB/GLTF/FBX), ruch po pulpicie, taniec w rytm, czat.
 import * as THREE from './vendor/three/build/three.module.js';
 import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from './vendor/three/examples/jsm/loaders/FBXLoader.js';
@@ -157,7 +157,7 @@ if (main) {
   model.position.y -= box.min.y;
   HW = clamp((box.max.x - box.min.x) / 2, SIZE * 0.18, SIZE * 0.4);
   turnG.add(model);
-  for (const n of ['shoulderL', 'shoulderR', 'legL', 'legR']) {
+  for (const n of ['shoulderL', 'shoulderR', 'legL', 'legR', 'elbowL', 'elbowR', 'handR', 'head', 'kneeL', 'kneeR', 'spine']) {
     const o = model.getObjectByName(n);
     if (o) joints[n] = { o, base: null };
   }
@@ -231,6 +231,21 @@ function setMode(mode, dur = 0) {
     if (actions.sluchawki) play('sluchawki', { restart: true, fade: 0.25 });
   }
   if (mode === 'flip') play('salto', { restart: true, fade: 0.15 });
+  if (mode !== 'zniknij' && mode !== 'pojaw' && portalMesh?.visible) closePortalNow();
+  if (mode === 'odpoczynek') {
+    S.atEdge = false;
+    if (S.rest !== 'medytacja') S.leanDir = S.x > window.innerWidth / 2 ? 1 : -1;
+  }
+  if (mode === 'zniknij' || mode === 'pojaw') {
+    closePortalNow();
+    if (chatOpen) closeChat();
+    if (menuOpen) closeMenu();
+    if (mode === 'zniknij') {
+      const room = window.innerWidth - S.x;
+      if (S.x < SIZE * 1.2) S.dir = 1; else if (room < SIZE * 1.2) S.dir = -1;
+      say('Znikam – do zobaczenia!', 1.6);
+    }
+  }
   if (mode === 'gwiazda') {
     // gwiazda w stronę, gdzie jest miejsce
     const room = window.innerWidth - S.x;
@@ -239,6 +254,7 @@ function setMode(mode, dur = 0) {
 }
 function pickNext() {
   if (chatOpen) return setMode('chat');
+  if (S.resting) return setMode('odpoczynek');
   if (musicOn()) return setMode('dance');
   const r = Math.random();
   if (r < 0.08) return setMode('flip', 1.1);
@@ -385,7 +401,7 @@ function update(t, dt) {
   if (detectors.listen) detectors.listen.tick(t);
 
   S.t += dt;
-  let tilt = 0; let flipX = 0; let rollZ = 0; let star = 0; let spin = 0; let sx = 1; let sy = 1; let faceT = 0;
+  let tilt = 0; let flipX = 0; let rollZ = 0; let star = 0; let spin = 0; let phoneK = 0; let restK = 0; let offX = 0; let offY = 0; let gscale = 1; let sx = 1; let sy = 1; let faceT = 0;
   const minX = HW + 4;
   const maxX = vw - HW - 4;
 
@@ -446,6 +462,88 @@ function update(t, dt) {
         S.x = clamp(S.x + S.dir * SPEED * 0.6 * dt, minX, maxX);
         if (p >= 1) { S.lift = 0; S.landT = t; pickNext(); }
       }
+      break;
+    }
+    case 'zniknij': {
+      // telefon → klik → czarna dziura obok → wskakuje do niej
+      play('bezczynnosc');
+      const T = ZNIKNIJ;
+      const tt = S.t;
+      S.lift = 0;
+      faceT = 0;
+      phoneK = tt < T.tel ? tt / T.tel : tt < T.chowaj ? 1 : Math.max(0, 1 - (tt - T.chowaj) / 0.3);
+      if (tt > T.klik && !portal.dziura) openPortal('ziemia', S.dir * SIZE * 0.42, 0);
+      if (tt > T.skok) {
+        const p = clamp((tt - T.skok) / T.lot, 0, 1);
+        offX = portal.x * ease(Math.min(1, p * 1.3));
+        offY = SIZE * 0.45 * Math.sin(Math.PI * Math.min(p * 1.25, 1)) - (p > 0.6 ? SIZE * 1.1 * ((p - 0.6) / 0.4) ** 1.5 : 0);
+        spin = S.dir * Math.PI * 1.5 * ease(p);
+        gscale = 1 - 0.35 * p;
+        clipBelow = p > 0.45;
+        if (p >= 1 && !portal.zamykam) { portal.zamykam = tt; }
+      }
+      if (portal.zamykam && tt - portal.zamykam > 0.45) { closePortalNow(); setMode('ukryty'); if (api) api.menuAction('schowaj-teraz'); }
+      break;
+    }
+    case 'ukryty': S.lift = 0; break;
+    case 'odpoczynek': {
+      if (S.rest === 'medytacja') {
+        play('bezczynnosc');
+        faceT = 0;
+        restK = Math.min(1, S.t / 0.8);
+        // siad po turecku: tułów w dół, potem lekkie unoszenie się i oddech
+        const drop = SIZE * (S.dbgSiad ?? M.poza?.siad ?? 0.05);
+        const fl = S.t > 1.2 ? SIZE * 0.04 * (1 + Math.sin((S.t - 1.2) * 1.3)) * Math.min(1, (S.t - 1.2) / 1.5) : 0;
+        offY = -drop * ease(restK) + fl;
+        sy = 1 + 0.012 * Math.sin(S.t * 1.3);
+        S.lift = 0;
+        if (S.t > 6 && Math.random() < dt * 0.04) say('Ommm…', 2.2);
+      } else {
+        const reach = HW + 2;
+        const target = S.leanDir > 0 ? vw - reach : reach;
+        if (Math.abs(S.x - target) > 3 && !S.atEdge) {
+          // najpierw dochodzi do najbliższej krawędzi ekranu
+          play('chod', { ts: clamp(SPEED / (M.predkoscChodu || 60), 0.5, 2) });
+          S.dir = Math.sign(target - S.x) || 1;
+          faceT = S.dir * 65 * DEG;
+          S.x += S.dir * Math.min(SPEED * 1.3 * dt, Math.abs(target - S.x));
+          S.t = 0;
+        } else {
+          S.atEdge = true;
+          play('bezczynnosc');
+          restK = Math.min(1, S.t / 0.6);
+          const ang = 7;
+          tilt = S.leanDir * ang * ease(restK);
+          faceT = -S.leanDir * 20 * DEG * ease(restK);
+          S.x = target - S.leanDir * Math.sin(ang * DEG) * SIZE * 0.5 * ease(restK);
+          if (S.t > 8 && Math.random() < dt * 0.03) say(['Odpoczywam.', 'Nic mi się nie chce.', 'Daj znać, jak coś.'][Math.floor(Math.random() * 3)], 2.2);
+        }
+        S.lift = 0;
+      }
+      if (!S.resting) { S.lift = 0; pickNext(); }
+      break;
+    }
+    case 'pojaw': {
+      // nad ziemią otwiera się dziura i Mini-Agent z niej wypada
+      play('spadanie' in actions ? 'spadanie' : 'bezczynnosc');
+      const T = POJAW;
+      const tt = S.t;
+      S.lift = 0;
+      if (!portal.dziura && !portal.zamknieta) openPortal('powietrze', 0, SIZE * 1.02);
+      if (tt >= T.wypad) {
+        const p = clamp((tt - T.wypad) / T.spad, 0, 1);
+        offY = SIZE * 0.78 * (1 - p * p);
+        gscale = 0.45 + 0.55 * Math.min(1, p * 1.6);
+        flipX = -Math.PI * 2 * ease(Math.min(1, p * 1.1));
+        if (p >= 1) {
+          S.landT = t;
+          portal.zamykam = portal.zamykam || tt;
+          offY = 0;
+          gscale = 1;
+          flipX = 0;
+        }
+      }
+      if (portal.zamykam && tt - portal.zamykam > 0.45) { closePortalNow(); portal.zamknieta = false; S.lift = 0; pickNext(); }
       break;
     }
     case 'gwiazda': {
@@ -521,16 +619,29 @@ function update(t, dt) {
 
   S.x = clamp(S.x, minX, maxX);
   S.face += (faceT - S.face) * Math.min(1, dt * 6);
+  if (S.dbgFace != null) S.face = S.dbgFace; // tylko do podglądu póz w testach
   turnG.rotation.y = S.face + spin;
   flipG.rotation.x = flipX;
   flipG.rotation.z = rollZ;
   tiltG.rotation.z = -tilt * DEG;
-  tiltG.scale.set(sx, sy, sx);
+  tiltG.scale.set(sx * gscale, sy * gscale, sx * gscale);
+  tiltG.position.set(offX, offY, 0);
+  if (model) model.visible = S.mode !== 'ukryty' && !(S.mode === 'pojaw' && S.t < POJAW.wypad);
+  shadow.visible = !model || (model.visible && !clipBelow);
   shadow.position.y = 0.5 - S.lift;
   shadow.material.opacity = clamp(1 - S.lift / (SIZE * 0.9), 0.15, 1);
   restoreStar();
   if (mixer) mixer.update(dt);
-  applyStar(S.mode === 'gwiazda' ? star : 0);
+  const pose = {};
+  starPose(pose, S.mode === 'gwiazda' ? star : 0);
+  if (phoneK > 0) {
+    // telefon w prawej dłoni przed klatką: przedramię do góry, ramię lekko do przodu
+    (pose.shoulderR = pose.shoulderR || []).push(['x', -(M.telefonBark ?? 25) * DEG * phoneK]);
+    (pose.elbowR = pose.elbowR || []).push(['x', -(M.telefonLokiec ?? 95) * DEG * phoneK]);
+  }
+  if (restK > 0) restPose(pose, S.rest, restK, t);
+  applyPose(pose);
+  portalUpdate(t, phoneK);
   renderer.render(scene, camera);
 
   const feetY = gy - S.lift;
@@ -547,20 +658,151 @@ function update(t, dt) {
   updateHover();
 }
 
-function applyStar(k) {
-  // na wierzch animacji ze szkieletu: ręce w górę na boki (~150°), nogi w rozkrok (~35°);
-  // przed następnym mixer.update() stawy wracają do stanu sprzed tej zmiany (restoreStar)
+const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const addPose = (pose, n, ax, ang) => (pose[n] = pose[n] || []).push([ax, ang]);
+function applyPose(pose) {
+  // na wierzch animacji ze szkieletu; przed następnym mixer.update() stawy wracają (restoreStar)
+  for (const [n, rots] of Object.entries(pose)) {
+    const j = joints[n];
+    if (!j || !rots.length) continue;
+    if (!j.base) j.base = j.o.quaternion.clone();
+    for (const [ax, ang] of rots) j.o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(AX[ax], ang));
+  }
+}
+// odpoczynek: medytacja po turecku albo oparcie o krawędź z założonymi rękami (kąty do strojenia w model3d)
+const P = (n, d) => (S.dbgPoza?.[n] ?? M.poza?.[n] ?? d) * DEG;
+function restPose(pose, typ, k, t) {
+  const e = ease(clamp(k, 0, 1));
+  if (typ === 'medytacja') {
+    for (const L of ['L', 'R']) {
+      const sd = L === 'L' ? 1 : -1;
+      addPose(pose, `leg${L}`, 'x', -P('udoX', 95) * e);
+      addPose(pose, `leg${L}`, 'z', sd * P('udoZ', 40) * e);
+      addPose(pose, `knee${L}`, 'x', P('kolanoX', 120) * e);
+      addPose(pose, `knee${L}`, 'z', -sd * P('kolanoZ', 60) * e);
+      addPose(pose, `shoulder${L}`, 'z', sd * P('barkZ', 14) * e);
+      addPose(pose, `shoulder${L}`, 'x', -P('barkX', 18) * e);
+      addPose(pose, `elbow${L}`, 'x', -P('lokiecX', 55) * e);
+    }
+    addPose(pose, 'head', 'x', P('glowaX', 8) * e * (0.8 + 0.2 * Math.sin(t * 0.9)));
+  } else {
+    // założone ręce: ramiona lekko do przodu, przedramiona zgięte i skrzyżowane przed klatką
+    for (const L of ['L', 'R']) {
+      const sd = L === 'L' ? 1 : -1;
+      addPose(pose, `shoulder${L}`, 'x', -P('rekaX', 28) * e);
+      addPose(pose, `shoulder${L}`, 'z', -sd * P('rekaZ', 10) * e);
+      // kolejność: najpierw obrót wokół ramienia (y), potem zgięcie łokcia (x) – przedramię idzie do środka
+      addPose(pose, `elbow${L}`, 'y', -sd * P('przedramieY', 70) * e);
+      addPose(pose, `elbow${L}`, 'x', -P('przedramieX', 90) * e);
+    }
+    addPose(pose, 'legL', 'x', -P('nogaX', 6) * e);
+  }
+}
+function starPose(pose, k) {
+  // gwiazda: ręce w górę na boki (~150°), nogi w rozkrok (~35°)
   const e = ease(clamp(k, 0, 1));
   if (!e) return;
-  for (const [n, j] of Object.entries(joints)) {
+  for (const n of ['shoulderL', 'shoulderR', 'legL', 'legR']) {
     const side = n.endsWith('L') ? 1 : -1;
-    const ang = (n.startsWith('shoulder') ? 150 : 35) * DEG * e * side * (M.gwiazdaStrona || 1);
-    j.base = j.o.quaternion.clone();
-    j.o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang));
+    (pose[n] = pose[n] || []).push(['z', (n.startsWith('shoulder') ? 150 : 35) * DEG * e * side * (M.gwiazdaStrona || 1)]);
   }
 }
 function restoreStar() {
   for (const j of Object.values(joints)) if (j.base) { j.o.quaternion.copy(j.base); j.base = null; }
+}
+
+// odpoczynek włącza się z menu i trwa, aż Marek kliknie „Wstań” (ten sam przycisk)
+function toggleRest(typ) {
+  if (S.resting && S.rest === typ) { S.resting = false; say('Wracam do roboty!', 1.6); pickNext(); return; }
+  S.resting = true;
+  S.rest = typ;
+  setMode('odpoczynek');
+  say(typ === 'medytacja' ? 'Chwila spokoju…' : 'Oprę się na chwilę.', 1.8);
+}
+
+// ---------- czarna dziura i telefon (chowanie / pojawianie się)
+const ZNIKNIJ = { tel: 0.35, klik: 1.05, chowaj: 1.45, skok: 1.75, lot: 0.85 };
+const POJAW = { wypad: 0.55, spad: 0.75 };
+let clipBelow = false;
+const groundClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+renderer.localClippingEnabled = true;
+const portalMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  uniforms: { uT: { value: 0 }, uOpen: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `varying vec2 vUv; uniform float uT; uniform float uOpen;
+    void main(){
+      vec2 p = vUv*2.-1.; float r = length(p);
+      if (r > 1.) discard;
+      float a = atan(p.y, p.x) + 5.*(1.-r) + uT*3.5;
+      float smug = 0.5 + 0.5*sin(a*5. + r*9.);
+      float rim = smoothstep(0.55, 0.92, r) * (1. - smoothstep(0.92, 1.0, r));
+      vec3 col = mix(vec3(0.01,0.0,0.03), vec3(0.45,0.2,0.95), rim*(0.55+0.45*smug));
+      col += vec3(0.25,0.6,1.0) * pow(rim, 3.) * 0.8;
+      float alpha = smoothstep(1.0, 0.9, r) * uOpen;
+      gl_FragColor = vec4(col, alpha);
+    }`,
+});
+const portalMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), portalMat);
+portalMesh.renderOrder = -1;
+portalMesh.visible = false;
+scene.add(portalMesh);
+const portal = { dziura: false, typ: '', x: 0, y: 0, start: 0, zamykam: 0, zamknieta: false };
+function openPortal(typ, x, y) {
+  Object.assign(portal, { dziura: true, typ, x, y, start: S.t, zamykam: 0 });
+  portalMesh.visible = true;
+}
+function closePortalNow() {
+  Object.assign(portal, { dziura: false, zamykam: 0 });
+  portalMesh.visible = false;
+  clipBelow = false;
+}
+const phone = new THREE.Group();
+{
+  const body = new THREE.Mesh(new THREE.BoxGeometry(SIZE * 0.06, SIZE * 0.115, SIZE * 0.009),
+    new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.35, metalness: 0.6 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 0.052, SIZE * 0.1),
+    new THREE.MeshBasicMaterial({ color: 0x48c8ff }));
+  screen.position.z = SIZE * 0.0047;
+  phone.add(body, screen);
+  phone.userData.screen = screen;
+}
+phone.visible = false;
+turnG.add(phone);
+const tmpV = new THREE.Vector3();
+function portalUpdate(t, phoneK) {
+  // telefon trzymany w prawej dłoni, ekranem do twarzy (lekko do kamery); błysk ekranu przy kliknięciu
+  phone.visible = phoneK > 0.05;
+  if (phone.visible) {
+    const hand = joints.handR?.o;
+    if (hand) { hand.getWorldPosition(tmpV); turnG.worldToLocal(tmpV); phone.position.copy(tmpV); phone.position.y += SIZE * 0.03; }
+    else phone.position.set(-SIZE * 0.1, SIZE * 0.55, SIZE * 0.14);
+    phone.position.z += SIZE * 0.04;
+    phone.rotation.set(-0.5, 0.35, 0);
+    phone.scale.setScalar(Math.max(0.01, Math.min(1, phoneK * 1.5)));
+    const flash = S.mode === 'zniknij' && Math.abs(S.t - ZNIKNIJ.klik) < 0.12;
+    phone.userData.screen.material.color.setHex(flash ? 0xffffff : 0x48c8ff);
+  }
+  renderer.clippingPlanes = clipBelow ? [groundClip] : [];
+  if (!portalMesh.visible) return;
+  const open = clamp((S.t - portal.start) / 0.35, 0, 1);
+  const close = portal.zamykam ? clamp((S.t - portal.zamykam) / 0.4, 0, 1) : 0;
+  const k = ease(open) * (1 - ease(close));
+  portalMat.uniforms.uT.value = t;
+  portalMat.uniforms.uOpen.value = Math.min(1, k * 1.4);
+  const R = SIZE * 0.28 * Math.max(0.001, k);
+  if (portal.typ === 'ziemia') {
+    // dziura w podłodze: płaska elipsa, lekko pochylona do kamery
+    portalMesh.position.set(portal.x, SIZE * 0.07, SIZE * 0.05);
+    portalMesh.rotation.set(-62 * DEG, 0, t * 0.8);
+    portalMesh.scale.set(R, R, R);
+  } else {
+    // dziura w powietrzu: pionowa, przodem do kamery
+    portalMesh.position.set(portal.x, portal.y, -SIZE * 0.2);
+    portalMesh.rotation.set(0, 0, t * 0.8);
+    portalMesh.scale.set(R * 0.95, R * 0.75, R);
+  }
 }
 
 // ---------- mysz
@@ -584,7 +826,7 @@ if (api) api.onCursor((p) => { cursor.x = p.x; cursor.y = p.y; });
 document.addEventListener('mousemove', (e) => { cursor.x = e.clientX; cursor.y = e.clientY; });
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !overPet(e.clientX, e.clientY)) return;
+  if (e.button !== 0 || !overPet(e.clientX, e.clientY) || ['zniknij', 'pojaw', 'ukryty'].includes(S.mode)) return;
   const feet = ground() - S.lift;
   down = { x: e.clientX, y: e.clientY, dx: S.x - e.clientX, dy: feet - e.clientY, lastX: e.clientX, lastT: now() };
   canvas.setPointerCapture(e.pointerId);
@@ -641,7 +883,7 @@ async function renderMenu() {
   const title = document.createElement('div');
   title.className = 'm-title';
   const tt = document.createElement('span');
-  tt.textContent = 'Mini-Marek';
+  tt.textContent = 'Mini-Agent';
   const x = document.createElement('button');
   x.textContent = '×';
   x.title = 'Zamknij menu (Esc)';
@@ -661,6 +903,10 @@ async function renderMenu() {
       mBtn('Tańcz', act('dance', null, true), d.dance ? 'on' : ''),
       mBtn('Fikołek', () => { closeMenu(); setMode('flip', 1.1); }),
       mBtn('Gwiazda', () => { closeMenu(); setMode('gwiazda', 1.5); }),
+    ]),
+    mGrid([
+      mBtn(S.resting ? 'Wstań' : 'Odpocznij (medytacja)', () => { closeMenu(); toggleRest(S.resting ? S.rest : 'medytacja'); }, S.resting && S.rest === 'medytacja' ? 'on' : ''),
+      mBtn('Oprzyj się o krawędź', () => { closeMenu(); toggleRest('oparcie'); }, S.resting && S.rest === 'oparcie' ? 'on' : ''),
     ]),
     mGrid([mBtn('Tańcz, gdy w komputerze gra muzyka', act('listen', null, true), d.listen ? 'on' : '')]),
     mLabel('Ustawienia'),
@@ -724,7 +970,7 @@ function openChat() {
     play('machanie', { restart: true, fade: 0.2 });
     S.waveUntil = now() + actions.machanie.getClip().duration * 0.9;
   }
-  if (!logEl.children.length) addMsg('bot', cfg.powitanie || 'Siema! Tu Mini-Marek. O czym gadamy?');
+  if (!logEl.children.length) addMsg('bot', cfg.powitanie || 'Siema! Tu Mini-Agent. O czym gadamy?');
   if (api) api.focus();
   setTimeout(() => inputEl.focus(), 50);
 }
@@ -747,7 +993,7 @@ formEl.addEventListener('submit', async (e) => {
   const text = inputEl.value.trim();
   if (!text || busy) return;
   inputEl.value = '';
-  // link do playlisty wklejony w czacie: Mini-Marek go zapamiętuje i puszcza
+  // link do playlisty wklejony w czacie: Mini-Agent go zapamiętuje i puszcza
   if (api && /^https?:\/\/\S*(soundcloud|youtu|mixcloud|spotify|bandcamp|music\.apple|tidal|deezer|music\.amazon)\S*$/i.test(text)) {
     addMsg('me', text);
     if (await api.setPlaylist(text)) addMsg('bot', 'Zapisane! Puszczam Twoją playlistę i zaraz tańczę.');
@@ -781,8 +1027,13 @@ async function command(c) {
     case 'chat': if (chatOpen) closeChat(); else openChat(); break;
     case 'flip': setMode('flip', 1.1); break;
     case 'gwiazda': setMode('gwiazda', 1.5); break;
+    case 'odpocznij': toggleRest(S.rest || 'medytacja'); break;
+    case 'medytuj': toggleRest('medytacja'); break;
+    case 'oprzyj': toggleRest('oparcie'); break;
+    case 'zniknij': if (!['zniknij', 'ukryty'].includes(S.mode)) setMode('zniknij', 99); else if (api) api.menuAction('schowaj-teraz'); break;
+    case 'pojaw': setMode('pojaw', 99); break;
     case 'wave': // nowa wiadomość w komunikatorze: staje i macha
-      if (!chatOpen && !['drag', 'fall', 'flip', 'gwiazda', 'dance'].includes(S.mode)) setMode('idle', 3);
+      if (!chatOpen && !['drag', 'fall', 'flip', 'gwiazda', 'dance', 'zniknij', 'pojaw', 'ukryty'].includes(S.mode)) setMode('idle', 3);
       if (actions.machanie) { play('machanie', { restart: true, fade: 0.2 }); S.waveUntil = now() + actions.machanie.getClip().duration * 0.9; }
       break;
     case 'dance-on': beat.metro = true; beat.nextMetro = now(); break;
@@ -796,6 +1047,7 @@ async function command(c) {
 }
 if (api) api.onCmd(command);
 if (info.listen) startListen();
+if (model) setMode('pojaw', 99); // na start wypada z czarnej dziury
 if (!model) say('Nie mam modelu 3D. Wybierz go w menu: „Wybierz model 3D…”.', 30);
 
 if (PREVIEW) {

@@ -1,4 +1,4 @@
-// electron-builder afterPack: ustawia ikonę i opis pliku Mini-Marek.exe bez Wine (resedit = czysty JS).
+// electron-builder afterPack: ustawia ikonę i opis pliku Mini-Agent.exe bez Wine (resedit = czysty JS).
 const fs = require('fs');
 const path = require('path');
 
@@ -24,11 +24,11 @@ exports.default = async function afterPack(context) {
     vi.setFileVersion(a, b, c, 0, 1033);
     vi.setProductVersion(a, b, c, 0, 1033);
     vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-      FileDescription: 'Mini-Marek – awatar na pulpit',
-      ProductName: 'Mini-Marek',
-      OriginalFilename: 'Mini-Marek.exe',
-      InternalName: 'Mini-Marek',
-      CompanyName: 'Mini-Marek',
+      FileDescription: 'Mini-Agent – awatar na pulpit',
+      ProductName: 'Mini-Agent',
+      OriginalFilename: 'Mini-Agent.exe',
+      InternalName: 'Mini-Agent',
+      CompanyName: 'Mini-Agent',
       LegalCopyright: '',
     });
     vi.outputToResourceEntries(res.entries);
