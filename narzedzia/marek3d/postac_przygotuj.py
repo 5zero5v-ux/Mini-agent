@@ -289,6 +289,26 @@ if __import__('os').environ.get('TWARZ', '1') == '1':
     col = col.copy()
     col[sel] = np.clip(col[sel] * (1 - ws) + fc * ws, 0, 255).astype(np.uint8)
     print(f'głowa ze zdjęć: {sel.sum()} texeli, korekta barwy {np.round(gain, 2)}')
+    # tatuaż na lewym ramieniu (niedźwiedź i wojownik) ze zdjęcia real_lewy: rzut z boku, punkty: bark, krawędzie
+    # ramienia, łokieć, zegarek. (z, y) w jednostkach szkieletu → piksel zdjęcia.
+    RAMIE = [((-46, 1404), (1033, 801)), ((-183, 1267), (1118, 936)), ((83, 1292), (892, 889)), ((29, 1083), (933, 1148)),
+             ((-175, 1158), (1092, 1113)), ((-154, 1050), (1086, 1184)), ((71, 883), (945, 1348)),
+             ((-37, 900), (1021, 1325))]
+    w_a = gladko(225, 245, xs_h) * gladko(0.0, 0.35, nrm[:, 0]) * gladko(1000, 1060, ys_h) * (1 - gladko(1400, 1440, ys_h))
+    sa = w_a > 0.01
+    if sa.any():
+        tpa = RBFInterpolator(np.array([a for a, _ in RAMIE], float), np.array([b for _, b in RAMIE], float),
+                              kernel='thin_plate_spline', smoothing=1.0)
+        fa = probka('real_lewy.jpg', tpa(np.stack([zs_h[sa], ys_h[sa]], 1)))
+        # tylko skóra i tusz (nie czarna kamizelka za ramieniem na zdjęciu): bardzo ciemne piksele odrzucone
+        jasn = fa.mean(1)
+        wa = w_a[sa] * gladko(25, 45, jasn)
+        ring_a = (w_a[sa] > 0.2) & (jasn > 120)
+        g_a = col[sa][ring_a].astype(np.float32).mean(0) / np.maximum(fa[ring_a].mean(0), 1) if ring_a.any() else 1
+        fa = np.clip(fa * (1 + (g_a - 1) * 0.8), 0, 255)
+        col = col.copy()
+        col[sa] = np.clip(col[sa] * (1 - wa[:, None]) + fa * wa[:, None], 0, 255).astype(np.uint8)
+        print(f'tatuaż: {sa.sum()} texeli, korekta barwy {np.round(g_a, 2)}')
     # czarny tunel w lewym uchu (jak na zdjęciach) zamiast kółka: czarny krążek na płatku ucha
     TUNEL = (24.0, 1648.0)  # (z, y) środka, lewe ucho = +X
     d_t = np.hypot(zs_h - TUNEL[0], ys_h - TUNEL[1])
@@ -319,9 +339,39 @@ if BEZ_SLUCHAWEK and (w_sl > 0).any():
     hyp = np.r_[hy_, np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
     hc = np.concatenate([cv2.remap(ht, hxp[i:i + 4096], hyp[i:i + 4096], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
                          .reshape(-1, 3) for i in range(0, len(hxp), 4096)])[:len(hx)].astype(np.float32)
+    # z przodu, z tyłu i z boków lepiej wyglądają zdjęcia styl_* (bez słuchawek) rzucone wprost na bryłę;
+    # tekstura hy zostaje tam, gdzie zdjęcia patrzą pod ostrym kątem
+    REG = json.loads((HERE / 'bryly.json').read_text())['reg']
+    tn = np.cross(A[I[:, 1]] - A[I[:, 0]], A[I[:, 2]] - A[I[:, 0]])
+    tn /= np.maximum(np.linalg.norm(tn, axis=1, keepdims=True), 1e-12)
+    ns = tn[t[sel_s]]
+    acc_c = np.zeros_like(hc)
+    acc_w = np.zeros(len(hc))
+    for k_, os_, zn, nidx, nzn in (('przod', 0, 1, 2, 1), ('tyl', 0, -1, 2, -1), ('lewy', 2, -1, 0, 1), ('prawy', 2, 1, 0, -1)):
+        R_ = REG[k_]
+        foto = cv2.imread(str(HERE.parent / 'zrodla' / 'widoki' / f'styl_{k_}.jpg'))
+        fx_ = (R_['c'] + XA[:, os_] * zn * R_['s']).astype(np.float32)
+        fy_ = (R_['bot'] - XA[:, 1] * R_['s']).astype(np.float32)
+        pad = (-len(fx_)) % 4096
+        a1 = np.r_[fx_, np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+        a2 = np.r_[fy_, np.zeros(pad)].astype(np.float32).reshape(-1, 4096)
+        c_ = np.concatenate([cv2.remap(foto, a1[i:i + 4096], a2[i:i + 4096], cv2.INTER_LINEAR,
+                                       borderMode=cv2.BORDER_REPLICATE).reshape(-1, 3)
+                             for i in range(0, len(a1), 4096)])[:len(fx_)].astype(np.float32)
+        wv = np.clip(ns[:, nidx] * nzn, 0, 1) ** 4
+        acc_c += c_ * wv[:, None]
+        acc_w += wv
+    fot = acc_w > 0.05
+    hc[fot] = acc_c[fot] / acc_w[fot, None] * np.clip(acc_w[fot] / 0.3, 0, 1)[:, None] \
+        + hc[fot] * (1 - np.clip(acc_w[fot] / 0.3, 0, 1))[:, None]
     ww = np.clip(w_tx[sel_s] * 1.6, 0, 1)[:, None]
     col = col.copy()
     col[sel_s] = np.clip(col[sel_s] * (1 - ww) + hc * ww, 0, 255).astype(np.uint8)
+    # kołnierz i kamizelka są z czarnej skóry: jasne smugi z rzutu przygaszone (skóra karku z tyłu zostaje)
+    hsv_c = cv2.cvtColor(col[sel_s].reshape(-1, 1, 3), cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.float32)
+    ciem = (w_tx[sel_s] > 0.2) & (hsv_c[:, 1] < 110)
+    hsv_c[ciem, 2] = np.minimum(hsv_c[ciem, 2], 38 + 0.15 * hsv_c[ciem, 2])
+    col[sel_s] = cv2.cvtColor(hsv_c.astype(np.uint8).reshape(-1, 1, 3), cv2.COLOR_HSV2BGR).reshape(-1, 3)
     czern = hc.mean(0).round()
     print(f'słuchawki: {sel_s.sum()} texeli z tekstury hy (średnio {czern})')
 out = np.zeros((R, R, 3), np.uint8)
