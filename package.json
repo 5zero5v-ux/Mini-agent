@@ -1,7 +1,7 @@
 {
   "name": "awatar-pulpit",
   "productName": "Mini-Agent",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Mini-Agent: awatar, który chodzi po pulpicie, tańczy do techno i rozmawia po kliknięciu",
   "private": true,
   "main": "main.js",

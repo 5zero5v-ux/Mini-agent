@@ -59,7 +59,7 @@ Brakujące ruchy (bujanie, salto, podskoki do rytmu) program robi sam.
 
 ## Instalacja z pliku exe (Windows)
 
-1. Uruchom `Mini-Agent-Setup-0.7.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
+1. Uruchom `Mini-Agent-Setup-0.8.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
    „Więcej informacji” → „Uruchom mimo to”.
 2. Instalacja idzie na konto użytkownika, bez uprawnień administratora; tworzy skrót na pulpicie i w menu Start.
 3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Agent` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).
