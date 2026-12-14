@@ -392,37 +392,6 @@ if __import__('os').environ.get('TWARZ', '1') == '1':
         col = col.copy()
         col[st] = np.median(col[ok_s], 0).astype(np.uint8)
     col = np.clip(col * (1 - w_t[:, None]) + np.array([18, 18, 20]) * w_t[:, None], 0, 255).astype(np.uint8)
-    # broda gęsta jak na zdjęciach: od kącików ust przez policzki do baków przed uszami, z wąsami i pod żuchwą;
-    # kolor brody ze zdjęcia, włoski jako szum wydłużony w pionie (usta zostają)
-    if float(__import__('os').environ.get('BRODA', 1.0)) > 0:
-        from scipy.ndimage import map_coordinates
-        ax_ = np.abs(xs_h)
-        gora_b = np.interp(ax_, [0, 35, 60, 85, 130, 175, 200, 240], [1603, 1598, 1580, 1572, 1612, 1665, 1725, 1725])
-        boki = np.where(ax_ > 185, gladko(58, 78, zs_h), gladko(30, 55, zs_h))  # tylko przed uchem (bez płatka)
-        w_b = (1 - gladko(gora_b - 12, gora_b + 4, ys_h)) * gladko(1360, 1400, ys_h) * boki * (1 - gladko(225, 245, ax_))
-        # z przodu pod żuchwą broda schodzi niżej (szyja pod podbródkiem)
-        usta = (ax_ < 72) & (ys_h > 1520) & (ys_h < 1567) & (nrm[:, 2] > 0.3)  # usta na bryle: 1525–1565
-        hs_ = cv2.cvtColor(col.reshape(-1, 1, 3), cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.float32)
-        warga = usta & (((hs_[:, 0] < 9) | (hs_[:, 0] > 168)) & (hs_[:, 2] > 95) | (ys_h > 1532) & (ys_h < 1563) & (ax_ < 58))
-        w_b = w_b * (1 - warga)
-        # szum włosków: siatka losowa 3D, wydłużona w pionie i lekko skośna
-        rng = np.random.default_rng(7)
-        siatka = rng.random((400, 100, 400)).astype(np.float32)
-        q = np.stack([(xs_h + 300) / 1.4, (ys_h - 1300) / 5.0, (zs_h + 300) / 1.4], 0)
-        sz = w_b > 0.01
-        n1 = map_coordinates(siatka, q[:, sz], order=1, mode='wrap')
-        n2 = map_coordinates(siatka, q[:, sz] * np.array([[0.45], [0.4], [0.45]]), order=1, mode='wrap')
-        szum = 0.65 * n1 + 0.35 * n2 - 0.5
-        BAZA = np.array([54, 70, 96], np.float32)
-        # pod podbródkiem i przy żuchwie ciemniej (cień), na policzkach jaśniej
-        jasn = 1 + 0.10 * gladko(1450, 1560, ys_h[sz]) - 0.12 * gladko(0.0, -0.5, nrm[sz, 1])
-        broda_c = BAZA * jasn[:, None] * (1 + 1.3 * szum)[:, None] + np.clip(szum - 0.2, 0, 1)[:, None] * 120  # jaśniejsze końcówki
-        # przy górnej granicy (policzki) rzadsza: miesza się ze skórą przez szum
-        rzadka = gladko(gora_b[sz] - 45, gora_b[sz] - 5, ys_h[sz]) * gladko(80, 110, ax_[sz])  # wąsy pełne
-        wb = w_b[sz] * np.clip(1 - rzadka * (0.7 - szum * 1.5), 0, 1)
-        col = col.copy()
-        col[sz] = np.clip(col[sz] * (1 - wb[:, None]) + broda_c * wb[:, None], 0, 255).astype(np.uint8)
-        print(f'broda (kolor): {int((w_b > 0.5).sum())} texeli')
 if BEZ_SLUCHAWEK and (w_sl > 0).any():
     # kolor miejsc po słuchawkach z tekstury modelu hy (wypalonej ze zdjęć bez słuchawek): kołnierz, kark, kamizelka
     w_tx = (w_sl[I[t]] * bc).sum(1)
@@ -598,53 +567,6 @@ W = WW[wid]
 top = np.argsort(-W, 1)[:, :4]
 tw = np.take_along_axis(W, top, 1)
 tw /= tw.sum(1, keepdims=True)
-
-# --- broda dłuższa i pełniejsza jak na zdjęciach: wierzchołki brody (brązowe texele w dolnej części głowy, maska
-#     wygładzona po siatce) wypchnięte na zewnątrz, pod brodą dodatkowo w dół i do przodu. Wagi kości liczone
-#     wcześniej (broda zostaje na kości głowy).
-BRODA = float(__import__('os').environ.get('BRODA', 1.0))
-if BRODA > 0:
-    uvp = np.stack([UV[:, 0] * (R - 1), (1 - UV[:, 1]) * (R - 1)], 1).astype(np.float32)
-    pad_ = (-len(uvp)) % 4096
-    bx_ = np.r_[uvp[:, 0], np.zeros(pad_)].astype(np.float32).reshape(-1, 4096)
-    by_ = np.r_[uvp[:, 1], np.zeros(pad_)].astype(np.float32).reshape(-1, 4096)
-    kol_v = np.concatenate([cv2.remap(cv2.GaussianBlur(out, (0, 0), 6), bx_[i:i + 4096], by_[i:i + 4096], cv2.INTER_LINEAR)
-                            .reshape(-1, 3) for i in range(0, len(bx_), 4096)])[:len(uvp)]
-    hv_ = cv2.cvtColor(kol_v.reshape(-1, 1, 3), cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.float32)
-    brazowy = (hv_[:, 0] >= 5) & (hv_[:, 0] <= 22) & (hv_[:, 1] > 70) & (hv_[:, 2] < 150) & (hv_[:, 2] > 35)
-    # tylko dolna część twarzy, od uszu do przodu (bez włosów na głowie i karku)
-    rejon = (A[:, 1] > 1380) & (A[:, 1] < 1690) & (A[:, 2] > 20) & (np.abs(A[:, 0]) < 235)
-    mb = np.zeros(NW)
-    np.maximum.at(mb, wid, (brazowy & rejon).astype(float))
-    for _ in range(6):
-        mb = 0.5 * mb + 0.5 * (L @ mb)
-    mb = np.clip((mb - 0.25) / 0.4, 0, 1)
-    for _ in range(4):
-        mb = 0.5 * mb + 0.5 * (L @ mb)
-    rejon_w = np.zeros(NW)
-    np.maximum.at(rejon_w, wid, rejon.astype(float))
-    mb *= rejon_w
-    tri_b = A[I]
-    fn_b = np.cross(tri_b[:, 1] - tri_b[:, 0], tri_b[:, 2] - tri_b[:, 0])
-    nb_ = np.zeros((NW, 3))
-    for a in range(3):
-        np.add.at(nb_, wid[I[:, a]], fn_b)
-    nb_ /= np.maximum(np.linalg.norm(nb_, axis=1, keepdims=True), 1e-9)
-    Aw_b = np.zeros((NW, 3))
-    Aw_b[wid] = A
-
-    def _gb(a, b, v):
-        u = np.clip((v - a) / (b - a), 0, 1)
-        return u * u * (3 - 2 * u)
-    yb = Aw_b[:, 1]
-    grub = BRODA * (9 + 16 * _gb(1600, 1470, yb))  # grubość: przy policzkach cienka, przy podbródku gruba
-    dol = BRODA * 38 * _gb(1530, 1440, yb) * _gb(0.0, 0.5, nb_[:, 2] - nb_[:, 1] * 0.3)  # podbródek dłuższy
-    przes = nb_ * grub[:, None] + np.array([0, -1.0, 0.35]) * dol[:, None]
-    przes *= mb[:, None]
-    for _ in range(6):
-        przes = 0.5 * przes + 0.5 * (L @ przes)
-    A = A + przes[wid]
-    print(f'broda: {int((mb > 0.5).sum())} wierzchołków, wysunięcie maks. {np.linalg.norm(przes, axis=1).max():.0f}')
 
 # normalne ważone polem, po zespawaniu (bez szwów cieniowania na szwach UV)
 tri = A[I]
