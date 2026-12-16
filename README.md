@@ -14,13 +14,34 @@ Zapasowy robot (CC0) leży w `model/inne/`. Inny model wczytasz w menu w zasobni
 
 ## Jak powstał model Marka
 
-Generator w `narzedzia/marek3d/`:
-1. `python3 narzedzia/marek3d/tekstury.py` – z `figura_poprawiona.jpg` robi teksturę głowy (`glowa.jpg`), tusz tatuażu
-   (`tatuaz.png`) i profil kształtu głowy (`profil.json`). Kształt głowy odtwarza sylwetkę z grafiki, przód tekstury
-   to rzut grafiki, boki i tył są dociągnięte z krawędzi.
-2. `node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) buduje w three.js bryły, węzły szkieletu
-   i animacje (`model.js`), zapisuje `model/marek.glb`.
-Proporcje, kolory i ruchy zmienia się w `model.js`.
+Obecna postać (`model/marek.glb`) pochodzi z gotowej, oteksturowanej bryły z generatora 3D (`postac.glb`, plik źródłowy 47 MB
+nie jest w gicie: wrzuć go do `narzedzia/zrodla/postac/postac.glb`):
+1. `python3 narzedzia/marek3d/postac_przygotuj.py` – zmniejsza siatkę (ok. 1 mln → 100 tys. trójkątów), robi nowe UV
+   i przenosi na nie teksturę z pełnej siatki, poprawia kolory brody, włosów i nosa, ustawia bryłę w układzie szkieletu
+   i przenosi wagi kości z siatki hy. Wynik: `pc_*.bin`, `pc_tekstura.jpg`. Wymaga `pip install trimesh pymeshlab xatlas`.
+2. `GENERATOR=pc node narzedzia/marek3d/generuj.js` – składa `model/marek.glb` (`model_pc.js`) z animacjami.
+
+Wcześniejszy sposób (bryła z Miora i kolory wypalane ze zdjęć) zostaje poniżej i działa z `GENERATOR=hy`.
+
+Kształt to siatka z Miora 3D (`narzedzia/zrodla/miora/ksztalt.glb`), przygotowana przez `narzedzia/marek3d/hy_przygotuj.py`
+(dopasowanie do zdjęć, UV, szkielet i wagi). Kolory są wypalane ze zdjęć widoków postaci:
+0. `python3 narzedzia/marek3d/popraw_bryle.py` – poprawia siatkę: wydłuża głowę w pionie wg `Y_MAPA` (proporcje twarzy
+   jak na zdjęciach), usuwa bryłę słuchawek z szyi (gładka łata biharmoniczna) i wygładza twarz, wygładza bruzdy i nozdrza w dolnej części twarzy, dopasowuje obrys głowy do zdjęć z przodu i z boku
+   (bez środka twarzy) oraz spłyca oczodoły, żeby oczy nie wychodziły zmrużone. Zawsze startuje
+   z `hy_pozycje_oryg.bin`/`hy_normalne_oryg.bin`, więc można go uruchamiać wielokrotnie (kroki: zmienna `KROKI`, domyślnie `123456`).
+1. `python3 narzedzia/marek3d/dopasuj.py` – przesuwa piksele zdjęć tak, żeby leżały na odpowiednich miejscach siatki:
+   twarz punktami charakterystycznymi (oczy, nos, usta, broda, uszy, linia włosów), ręce na widokach z boku wiersz po wierszu
+   (tatuaż trafia na ramię, a nie na bok kamizelki). Wygląd ze stylizowanych widoków `styl_*` (jak na filmie z Gemini),
+   postać na razie bez słuchawek (`SLUCHAWKI = False`). Wynik w `narzedzia/marek3d/dopasowane/` (nie trafia do gita),
+   razem z obrazami kontrolnymi `kontrola_*.jpg` (krawędzie zdjęcia na rzucie siatki).
+   Punkty twarzy są w `PUNKTY` na początku skryptu – po zmianie zdjęć trzeba je odczytać na nowo.
+2. `GENERATOR=hy node narzedzia/marek3d/generuj.js` – w Chromium (Playwright) wypala teksturę 4096×4096 z 4 widoków
+   (`model_hy.js`) i zapisuje `model/marek.glb` z animacjami ze `szkielet_animacje.glb`. Każdy texel bierze kolor głównie
+   z widoku, na który patrzy najbardziej (bez przenikania sąsiednich zdjęć); miejsca niewidoczne na zdjęciach (spód ramienia,
+   wnętrze ud) dostają kolor rozlany po siatce tej samej części ciała (bez kanciastych plam w ruchu). Parametry w adresie strony (zmienna `PARAMS`):
+   `ostrosc=6` (wykładnik wagi widoku), `zrodla=stare` (pierwotne widoki), `zblizenia=1` (realistyczne zbliżenia głowy).
+
+Starszy generator z brył (`model.js`, `tekstury.py`) zostaje w katalogu dla porównania.
 
 ## Inny model 3D (np. z Tripo3D)
 
@@ -38,7 +59,7 @@ Brakujące ruchy (bujanie, salto, podskoki do rytmu) program robi sam.
 
 ## Instalacja z pliku exe (Windows)
 
-1. Uruchom `Mini-Agent-Setup-0.7.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
+1. Uruchom `Mini-Agent-Setup-0.8.0.exe`. Instalator nie jest podpisany, więc Windows pokaże ostrzeżenie SmartScreen:
    „Więcej informacji” → „Uruchom mimo to”.
 2. Instalacja idzie na konto użytkownika, bez uprawnień administratora; tworzy skrót na pulpicie i w menu Start.
 3. Ustawienia, persona i muzyka są w `%APPDATA%\Mini-Agent` (w menu w zasobniku: „Otwórz folder ustawień, muzyki i modelu”).

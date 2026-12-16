@@ -16,7 +16,7 @@ const TYPES = { js: 'text/javascript', html: 'text/html', json: 'application/jso
     if (!fs.existsSync(p)) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ status: 200, body: fs.readFileSync(p), contentType: TYPES[p.split('.').pop()] || 'application/octet-stream' });
   });
-  await page.goto(`http://gen.local/narzedzia/marek3d/generuj${process.env.GENERATOR === 'hy' ? '_hy' : ''}.html`);
+  await page.goto(`http://gen.local/narzedzia/marek3d/generuj${process.env.GENERATOR ? '_' + process.env.GENERATOR : ''}.html${process.env.PARAMS ? '?' + process.env.PARAMS : ''}`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
   console.log('pokrycie tekstur:', JSON.stringify(await page.evaluate(() => window.__stats)));
   if (process.env.DEBUG) {
@@ -24,7 +24,7 @@ const TYPES = { js: 'text/javascript', html: 'text/html', json: 'application/jso
     for (const [k, v] of Object.entries(t)) fs.writeFileSync(path.join(process.env.DEBUG, `tex_${k}.jpg`), Buffer.from(v.split(',')[1], 'base64'));
   }
   const b64 = await page.evaluate(() => window.exportGLB());
-  const out = path.join(ROOT, 'model', 'marek.glb');
+  const out = process.env.OUT || path.join(ROOT, 'model', 'marek.glb');
   fs.writeFileSync(out, Buffer.from(b64, 'base64'));
   console.log(`zapisano ${out} (${(fs.statSync(out).size / 1024).toFixed(0)} KB)`);
   await browser.close();

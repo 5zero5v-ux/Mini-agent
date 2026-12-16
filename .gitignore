@@ -2,3 +2,5 @@ node_modules/
 muzyka/*
 !muzyka/demo-150bpm.ogg
 dist/
+narzedzia/marek3d/dopasowane/
+narzedzia/zrodla/postac/*.glb
